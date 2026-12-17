@@ -1,0 +1,24 @@
+# Environnement
+.env
+*.env
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Back-end (Maven / Java)
+backend/target/
+*.class
+*.log
+
+# Front-end (Angular / Node)
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+npm-debug.log*
+
+# Docker
+*.pid

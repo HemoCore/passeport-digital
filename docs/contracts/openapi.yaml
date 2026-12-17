@@ -1,0 +1,1040 @@
+openapi: 3.1.0
+info:
+  title: bsf-auth — identité, rôles et annuaire du programme B-School Factory
+  version: 1.0.0-draft
+  summary: Fournisseur OpenID Connect commun au Portail, au Passeport et au Référentiel.
+  contact:
+    name: Squad Portail B-School Factory
+    url: https://github.com/AsKing07/bsf-auth
+  license:
+    name: Usage pédagogique — B-School by BNP Paribas
+    identifier: LicenseRef-Pedagogique
+  description: |
+    Contrat du service `bsf-auth` (ticket **BSF-11**). **Brouillon soumis à relecture** : il ne fait foi
+    qu'après fusion de la pull request, relue par au moins un groupe consommateur.
+
+    Toutes les données de ce fichier sont **fictives** (domaine `exemple.test`, UUID fixes). Aucun secret.
+
+    ## 1. Se connecter : le flux OIDC (D-019, D-044)
+
+    Le **seul** chemin de connexion est le flux *authorization code* avec **PKCE** (`S256`), vers la page
+    de connexion hébergée par `bsf-auth` (D-040). Il n'existe ni `POST /auth/login` (D-044) ni
+    `GET /auth/verify` (D-049).
+
+    - Clients **publics**, **sans secret**, PKCE **obligatoire**.
+    - Une **adresse de retour déclarée par client, côté serveur** : transmettez-la à la squad Portail.
+    - `/oauth2/authorize` est atteint par une **navigation** du navigateur (lien, `window.location`),
+      **jamais** par un appel AJAX : sinon l'utilisateur revient sur `/` au lieu de reprendre le flux.
+    - Ports de développement (D-076) : Portail `4200` (`http://localhost:4200/callback`),
+      Passeport `4201` (`http://localhost:4201/callback`), Référentiel `4202`. `bsf-auth` : `9000`.
+
+    ## 2. Vérifier un jeton sans nous appeler (D-019, D-042, D-043)
+
+    1. Récupérez la clé publique sur `/.well-known/jwks.json` (et mettez-la en cache ; choisissez la clé par `kid`).
+    2. Vérifiez la **signature** (RS256), l'**émetteur** `iss` et l'**expiration** `exp`.
+    3. **Ne vérifiez pas `aud`** (D-042) : un jeton émis pour le Passeport est accepté par l'API de `bsf-auth`
+       ou du Portail, et inversement.
+    4. Autorisez à partir du claim **`roles`** du **jeton d'accès**. L'`id_token` porte aussi `roles` (D-043),
+       mais seulement pour l'affichage côté navigateur.
+
+    | Claim | Valeur | Jeton d'accès | `id_token` |
+    |---|---|---|---|
+    | `iss` | adresse de `bsf-auth` — `http://localhost:9000` en développement ; adresse d'hébergement à venir (ADR-006) | ✓ | ✓ |
+    | `sub` | **UUID v4** de l'utilisateur, jamais réaffecté, jamais l'identifiant de connexion (RG-23). Clé de jointure entre les trois produits | ✓ | ✓ |
+    | `email` | adresse de l'utilisateur | ✓ | ✓ |
+    | `roles` | tableau de codes **sans préfixe** `ROLE_` (voir §3) | ✓ | ✓ |
+    | `aud` | `client_id` du produit qui a demandé le jeton — **présent, non vérifié** (D-042) | ✓ | ✓ |
+    | `iat`, `exp` | standards (secondes depuis l'époque) ; durée de vie : ADR-003 (BSF-54) | ✓ | ✓ |
+
+    **Jeton d'accès décodé** (exemple `jetonAcces` ci-dessous, signé avec la clé d'exemple du JWKS) :
+
+    ```json
+    { "alg": "RS256", "kid": "exemple-2026-12", "typ": "JWT" }
+    {
+      "iss": "http://localhost:9000",
+      "sub": "0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c",
+      "email": "alice.martin@exemple.test",
+      "roles": [
+        "ALTERNANT"
+      ],
+      "aud": "passeport-dev",
+      "scope": "openid profile email",
+      "iat": 1797325200,
+      "nbf": 1797325200,
+      "exp": 1814399999,
+      "jti": "5c1d9e0a-3b2f-4a6c-9d8e-7f6a5b4c3d2e"
+    }
+    ```
+
+    > ⚠️ La clé du JWKS d'exemple et les jetons d'exemple servent **uniquement** à tester une
+    > vérification contre le serveur bouchon. `bsf-auth` n'utilise jamais cette clé ; sa clé privée a été
+    > détruite à la génération des exemples. L'exemple `jetonExpire` doit être **refusé**.
+
+    La formation de l'alternant **n'est pas dans le jeton** : lisez-la dans le profil (`GET /api/v1/users/{id}`).
+
+    ## 3. Rôles (D-074, D-052, D-057, D-073)
+
+    Codes en **français**, `MAJUSCULES_SANS_ACCENT`. Catalogue MVP :
+    `ADMINISTRATEUR`, `RESPONSABLE_PEDAGOGIQUE`, `REFERENT_M2I`, `REFERENT_MAALSI`, `PORTEUR`,
+    `ALTERNANT`, `TUTEUR`, `EXPERT`. `ALTERNANT` et `ADMINISTRATEUR` sont **exclusifs** ; les autres se cumulent.
+
+    **Pas de rôle `VALIDATEUR`** (D-073). Correspondance pour le Passeport :
+
+    | Le Passeport cherche | Il lit |
+    |---|---|
+    | un responsable d'**une** formation | `REFERENT_M2I` ou `REFERENT_MAALSI` dans `roles` |
+    | un responsable des **deux** formations | `RESPONSABLE_PEDAGOGIQUE` dans `roles` |
+    | le tuteur entreprise d'un alternant | `TUTEUR` dans `roles` + `GET /api/v1/users/{apprenticeId}/tutor` |
+    | un alternant | `ALTERNANT` dans `roles` ; sa formation : `programCode` du profil |
+
+    ## 4. Conventions communes
+
+    - Identifiants : **UUID v4**. Exceptions : une formation s'identifie par son **code** (`M2I`, `MAALSI` — D-068).
+    - Dates : **ISO 8601 en UTC** (`2026-12-15T09:00:00Z`).
+    - Champs JSON en `camelCase` anglais (D-072) ; codes d'énumération en français (D-074).
+    - Versionnement dans le chemin : `/api/v1/...` ; une rupture de contrat ouvre `/api/v2`.
+      Les routes OIDC (`/.well-known/...`, `/oauth2/...`) suivent la norme et ne sont pas versionnées.
+    - Pagination : `?page=0&size=20` ; réponse `{ content, page, size, totalElements, totalPages }`.
+    - Erreurs : `{ timestamp, status, code, message, path }`, **jamais de trace technique**. Exception : les
+      routes `/oauth2/*` renvoient le format d'erreur OAuth 2 (`{ error, error_description }`, RFC 6749).
+    - Toutes les routes `/api/v1/**` exigent `Authorization: Bearer <jeton d'accès>` sauf la
+      réinitialisation du mot de passe. Sans jeton valide : **401** ; jeton valide mais appelant non autorisé : **403**.
+      Les droits sont contrôlés **côté serveur**, jamais seulement à l'écran.
+    - Aucun compte n'est jamais supprimé (désactivation seulement) : un UUID stocké par un autre produit reste valable.
+
+    ## 5. Hors de ce contrat
+
+    Le contrat de l'API **du Portail** (projets, équipes, compétences ciblées, livrables — et le champ
+    `confidential` d'un projet, facultatif à venir, dont l'absence vaut `false`, D-069) est publié séparément
+    dans `portail/` (BSF-64). Le rattachement tuteur–alternant par l'administrateur relève de BSF-62.
+    La persistance de la clé de signature et la durée de vie des jetons relèvent d'ADR-003 (BSF-54).
+
+servers:
+  - url: http://localhost:9000
+    description: Développement local (bsf-auth)
+  - url: http://localhost:4010
+    description: Serveur bouchon (Prism) servant les exemples de ce contrat
+
+tags:
+  - name: OIDC
+    description: Découverte, clé publique et flux de connexion (normes OpenID Connect et OAuth 2).
+  - name: Annuaire
+    description: Lectures par API pour les autres produits, avec le jeton de l'utilisateur connecté.
+  - name: Compte
+    description: Mot de passe de l'utilisateur connecté et réinitialisation.
+  - name: Administration
+    description: Cycle de vie des comptes. Réservé au rôle `ADMINISTRATEUR`.
+
+security:
+  - jetonBsf: []
+
+paths:
+  /.well-known/openid-configuration:
+    get:
+      tags: [OIDC]
+      operationId: getOpenidConfiguration
+      summary: Document de découverte OIDC
+      description: Annonce l'émetteur, les adresses des endpoints et la clé publique. Public.
+      security: []
+      responses:
+        '200':
+          description: Document de découverte.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpenidConfiguration' }
+              examples:
+                developpement: { $ref: '#/components/examples/decouverte' }
+
+  /.well-known/jwks.json:
+    get:
+      tags: [OIDC]
+      operationId: getJwks
+      summary: Clé publique de signature (JWKS)
+      description: |
+        Clé(s) publique(s) RSA avec lesquelles vérifier les jetons **localement**, sans appeler `bsf-auth`
+        à chaque requête. Choisir la clé dont le `kid` correspond à l'en-tête du jeton. Public.
+        Chemin reconfiguré (défaut de Spring Authorization Server : `/oauth2/jwks`).
+      security: []
+      responses:
+        '200':
+          description: Jeu de clés publiques.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Jwks' }
+              examples:
+                cleExemple: { $ref: '#/components/examples/jwksExemple' }
+
+  /oauth2/authorize:
+    get:
+      tags: [OIDC]
+      operationId: authorize
+      summary: Début du flux de connexion (navigation, jamais AJAX)
+      description: |
+        Atteint par **navigation** du navigateur. Si l'utilisateur n'a pas de session, `bsf-auth` affiche sa
+        page de connexion puis reprend le flux ; s'il en a une (connexion unique), il est redirigé
+        immédiatement vers l'adresse de retour avec un `code`.
+      security: []
+      parameters:
+        - { name: response_type, in: query, required: true, schema: { type: string, const: code } }
+        - name: client_id
+          in: query
+          required: true
+          schema: { type: string }
+          example: passeport-dev
+        - name: redirect_uri
+          in: query
+          required: true
+          description: Doit être **exactement** l'adresse déclarée pour ce client.
+          schema: { type: string, format: uri }
+          example: http://localhost:4201/callback
+        - name: scope
+          in: query
+          required: true
+          schema: { type: string }
+          example: openid profile email
+        - name: state
+          in: query
+          required: true
+          description: Valeur aléatoire du client, renvoyée telle quelle (protection CSRF).
+          schema: { type: string }
+          example: k3J9xQ
+        - name: code_challenge
+          in: query
+          required: true
+          description: PKCE — `BASE64URL(SHA256(code_verifier))`.
+          schema: { type: string }
+          example: E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+        - { name: code_challenge_method, in: query, required: true, schema: { type: string, const: S256 } }
+      responses:
+        '302':
+          description: Redirection vers la page de connexion, ou vers `redirect_uri?code=...&state=...`.
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+              example: http://localhost:4201/callback?code=exemple-code-autorisation&state=k3J9xQ
+        '400':
+          description: Client inconnu ou `redirect_uri` non déclarée — aucune redirection n'est faite.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthError' }
+              example: { error: invalid_request, error_description: "redirect_uri non déclarée pour ce client" }
+
+  /oauth2/token:
+    post:
+      tags: [OIDC]
+      operationId: token
+      summary: Échange du code contre les jetons
+      description: "Client public, sans secret : le `code_verifier` PKCE prouve l'origine de la demande."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, code, redirect_uri, client_id, code_verifier]
+              properties:
+                grant_type: { type: string, const: authorization_code }
+                code: { type: string }
+                redirect_uri: { type: string, format: uri }
+                client_id: { type: string }
+                code_verifier: { type: string, minLength: 43, maxLength: 128 }
+            example:
+              grant_type: authorization_code
+              code: exemple-code-autorisation
+              redirect_uri: http://localhost:4201/callback
+              client_id: passeport-dev
+              code_verifier: dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+      responses:
+        '200':
+          description: Jetons émis.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+              examples:
+                alternant: { $ref: '#/components/examples/reponseJetons' }
+        '400':
+          description: Code invalide, expiré, déjà utilisé, ou `code_verifier` incorrect.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthError' }
+              example: { error: invalid_grant }
+
+  /api/v1/users:
+    get:
+      tags: [Annuaire]
+      operationId: listApprenticesOfProgram
+      summary: Alternants d'une formation (D-078)
+      description: |
+        Liste paginée des alternants d'une formation, profil minimal. Les deux filtres sont **obligatoires**
+        dans cette version (400 sinon) : la liste générale des comptes est réservée à l'administrateur
+        (`GET /api/v1/admin/users`).
+
+        | Appelant | Formations accessibles |
+        |---|---|
+        | `REFERENT_M2I` | `M2I` |
+        | `REFERENT_MAALSI` | `MAALSI` |
+        | `RESPONSABLE_PEDAGOGIQUE` | les deux |
+        | tout autre rôle, ou une autre formation | **403** |
+      parameters:
+        - name: role
+          in: query
+          required: true
+          schema: { type: string, const: ALTERNANT }
+        - name: programCode
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/ProgramCode' }
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/size'
+      responses:
+        '200':
+          description: Page d'alternants, triés par nom puis prénom.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfilePage' }
+              examples:
+                alternantsM2I: { $ref: '#/components/examples/pageAlternantsM2I' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/users/{id}:
+    get:
+      tags: [Annuaire]
+      operationId: getUser
+      summary: Profil d'un utilisateur (D-068, D-081)
+      description: |
+        **Profil d'un alternant** : lisible par **lui-même, son tuteur actif, les référents de sa formation et la
+        responsable pédagogique** ; 403 pour tout autre appelant (par exemple un référent MAALSI qui lit un
+        alternant M2I).
+
+        **Profil d'un autre utilisateur** : lisible par lui-même dans cette version ; 403 sinon.
+        *(Élargissement possible plus tard sans rupture.)*
+
+        `active` est dérivé de l'état du compte (`ACTIF`). `programCode` et `cohort` ne sont renseignés que
+        pour un alternant.
+      parameters:
+        - $ref: '#/components/parameters/userId'
+      responses:
+        '200':
+          description: Profil.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserProfile' }
+              examples:
+                alternant: { $ref: '#/components/examples/profilAlice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/users/{id}/roles:
+    get:
+      tags: [Annuaire]
+      operationId: getUserRoles
+      summary: Rôles en vigueur d'un utilisateur
+      description: |
+        Rôles en vigueur, identiques au claim `roles` d'un jeton émis maintenant. Utile quand un rôle a changé
+        depuis l'émission du jeton. Lisible par l'utilisateur lui-même et par l'administrateur ; 403 sinon.
+      parameters:
+        - $ref: '#/components/parameters/userId'
+      responses:
+        '200':
+          description: Rôles.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserRoles' }
+              example: { id: 0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c, roles: [ALTERNANT] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/users/{id}/tutor:
+    get:
+      tags: [Annuaire]
+      operationId: getActiveTutor
+      summary: Tuteur actif d'un alternant (D-079, D-071)
+      description: |
+        Un alternant a **au plus un** tuteur actif (D-071). Lisible par **l'alternant lui-même, son tuteur actif,
+        les référents de sa formation et la responsable pédagogique** ; 403 sinon.
+      parameters:
+        - $ref: '#/components/parameters/userId'
+      responses:
+        '200':
+          description: Profil minimal du tuteur actif.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserSummary' }
+              examples:
+                tuteurAlice: { $ref: '#/components/examples/resumeClaire' }
+        '204':
+          description: L'alternant n'a pas de tuteur actif.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/users/{id}/apprentices:
+    get:
+      tags: [Annuaire]
+      operationId: listApprenticesOfTutor
+      summary: Alternants actuellement suivis par un tuteur (D-060)
+      description: |
+        Rattachements **en cours** (`endAt` nul) du tuteur. Lisible par le tuteur lui-même ; 403 sinon.
+        Liste vide si le tuteur ne suit personne.
+      parameters:
+        - $ref: '#/components/parameters/userId'
+      responses:
+        '200':
+          description: Rattachements en cours.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Tutorship' }
+              examples:
+                alternantsDeClaire: { $ref: '#/components/examples/rattachementsClaire' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/programs/{programCode}/referents:
+    get:
+      tags: [Annuaire]
+      operationId: listProgramReferents
+      summary: Référents actifs d'une formation (D-080)
+      description: |
+        | Appelant | Accès |
+        |---|---|
+        | alternant **de cette formation** | ✅ |
+        | référents (des deux formations), responsable pédagogique | ✅ |
+        | alternant d'une autre formation, tout autre appelant | **403** |
+      parameters:
+        - name: programCode
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ProgramCode' }
+      responses:
+        '200':
+          description: Profil minimal des référents actifs.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/UserSummary' }
+              examples:
+                referentsM2I: { $ref: '#/components/examples/referentsM2I' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/me/password:
+    put:
+      tags: [Compte]
+      operationId: changePassword
+      summary: Changer son mot de passe (BSF-10)
+      description: |
+        L'ancien mot de passe est exigé. Les jetons émis **avant** le changement sont ensuite refusés
+        par l'API de `bsf-auth`. Un autre produit, qui vérifie les jetons hors ligne (JWKS), ne voit pas ce
+        changement : il les accepte jusqu'à leur expiration (durée de vie : ADR-003).
+        Erreurs 400 : `MOT_DE_PASSE_INCORRECT` (ancien faux), `MOT_DE_PASSE_NON_CONFORME` (politique non
+        respectée, ou nouveau identique à l'ancien), `REQUETE_INVALIDE` (corps illisible).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordChange' }
+            example: { currentPassword: "ancien-mot-de-passe-fictif", newPassword: "nouveau-mot-de-passe-fictif" }
+      responses:
+        '204': { description: Mot de passe changé. }
+        '400':
+          description: Ancien mot de passe faux, ou nouveau mot de passe non conforme à la politique.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                timestamp: '2026-12-15T09:00:00Z'
+                status: 400
+                code: MOT_DE_PASSE_INCORRECT
+                message: Le mot de passe actuel est incorrect.
+                path: /api/v1/me/password
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/password-reset:
+    post:
+      tags: [Compte]
+      operationId: requestPasswordReset
+      summary: Demander un lien de réinitialisation (BSF-21)
+      description: |
+        Répond **toujours 204**, que l'adresse existe ou non : un 404 permettrait d'énumérer les comptes.
+        Si le compte existe et est actif, un lien à usage unique est envoyé par e-mail.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+            example: { email: alice.martin@exemple.test }
+      responses:
+        '204': { description: Demande prise en compte (réponse identique dans tous les cas). }
+
+  /api/v1/password-reset/confirm:
+    post:
+      tags: [Compte]
+      operationId: confirmPasswordReset
+      summary: Choisir un nouveau mot de passe avec le lien reçu (BSF-20, BSF-21)
+      description: Sert aussi à l'activation d'un compte invité (même écran, même mécanisme — D-020).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string, description: Jeton à usage unique reçu par e-mail. }
+                newPassword: { $ref: '#/components/schemas/Password' }
+            example: { token: exemple-jeton-usage-unique, newPassword: "nouveau-mot-de-passe-fictif" }
+      responses:
+        '204': { description: Mot de passe enregistré ; le jeton à usage unique est consommé. }
+        '400':
+          description: Jeton expiré, déjà utilisé ou inconnu, ou mot de passe non conforme.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                timestamp: '2026-12-15T09:00:00Z'
+                status: 400
+                code: JETON_INVALIDE
+                message: Ce lien a expiré ou a déjà été utilisé.
+                path: /api/v1/password-reset/confirm
+
+  /api/v1/admin/users:
+    get:
+      tags: [Administration]
+      operationId: adminListUsers
+      summary: Lister et rechercher les comptes (BSF-22)
+      description: Réservé à `ADMINISTRATEUR` ; 403 sinon.
+      parameters:
+        - name: q
+          in: query
+          description: Recherche dans le nom, le prénom et l'e-mail.
+          schema: { type: string }
+        - name: role
+          in: query
+          schema: { $ref: '#/components/schemas/RoleCode' }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/AccountStatus' }
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/size'
+      responses:
+        '200':
+          description: Page de comptes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserPage' }
+              examples:
+                tous: { $ref: '#/components/examples/pageAdmin' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Administration]
+      operationId: adminCreateUser
+      summary: Créer un compte et envoyer l'invitation (BSF-20)
+      description: |
+        **Aucun mot de passe en entrée** : l'utilisateur le choisit par le lien d'invitation. Réservé à
+        `ADMINISTRATEUR`. `programCode` est **obligatoire si `ALTERNANT` est demandé** (D-068) et interdit sinon.
+        `ALTERNANT` et `ADMINISTRATEUR` ne se cumulent avec aucun autre rôle (D-052).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminUserCreate' }
+            example:
+              lastName: Martin
+              firstName: Alice
+              email: alice.martin@exemple.test
+              roles: [ALTERNANT]
+              programCode: M2I
+              cohort: 2025-2027
+      responses:
+        '201':
+          description: Compte créé à l'état `INVITE`.
+          headers:
+            Location:
+              schema: { type: string }
+              example: /api/v1/admin/users/0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+              examples:
+                invite: { $ref: '#/components/examples/adminAliceInvitee' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Un compte existe déjà avec cette adresse.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                timestamp: '2026-12-15T09:00:00Z'
+                status: 409
+                code: EMAIL_DEJA_UTILISE
+                message: Un compte existe déjà avec cette adresse.
+                path: /api/v1/admin/users
+        '422': { $ref: '#/components/responses/BusinessRule' }
+
+  /api/v1/admin/users/{id}:
+    patch:
+      tags: [Administration]
+      operationId: adminUpdateUser
+      summary: Modifier les rôles ou désactiver un compte (BSF-22)
+      description: |
+        Réservé à `ADMINISTRATEUR`. **Il n'existe aucune suppression de compte** : la désactivation conserve
+        l'UUID, et donc les références des autres produits. Mêmes règles de rôles qu'à la création (422).
+      parameters:
+        - $ref: '#/components/parameters/userId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminUserUpdate' }
+            examples:
+              desactiver: { value: { status: DESACTIVE } }
+              changerRoles: { value: { roles: [PORTEUR, TUTEUR] } }
+      responses:
+        '200':
+          description: Compte modifié.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUser' }
+              examples:
+                desactive: { $ref: '#/components/examples/adminBrunoDesactive' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BusinessRule' }
+
+components:
+  securitySchemes:
+    jetonBsf:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton d'accès émis par `bsf-auth` (RS256). `aud` non vérifié (D-042).
+
+  parameters:
+    userId:
+      name: id
+      in: path
+      required: true
+      description: UUID v4 de l'utilisateur (le `sub` du jeton).
+      schema: { type: string, format: uuid }
+      example: 0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+    page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    size:
+      name: size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  responses:
+    BadRequest:
+      description: Requête invalide (paramètre manquant ou mal formé).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-12-15T09:00:00Z'
+            status: 400
+            code: REQUETE_INVALIDE
+            message: Le paramètre programCode est obligatoire.
+            path: /api/v1/users
+    Unauthorized:
+      description: Jeton absent, expiré, mal signé ou d'un autre émetteur.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+          example: Bearer error="invalid_token"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-12-15T09:00:00Z'
+            status: 401
+            code: NON_AUTHENTIFIE
+            message: Authentification requise.
+            path: /api/v1/users/0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+    Forbidden:
+      description: Jeton valide, mais l'appelant n'a pas le droit de lire cette ressource.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-12-15T09:00:00Z'
+            status: 403
+            code: ACCES_REFUSE
+            message: Vous n'avez pas accès à cette ressource.
+            path: /api/v1/users/0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+    NotFound:
+      description: Ressource inconnue.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-12-15T09:00:00Z'
+            status: 404
+            code: RESSOURCE_INTROUVABLE
+            message: Utilisateur introuvable.
+            path: /api/v1/users/00000000-0000-4000-8000-000000000000
+    BusinessRule:
+      description: Règle métier non respectée (rôles exclusifs, formation manquante…).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-12-15T09:00:00Z'
+            status: 422
+            code: FORMATION_OBLIGATOIRE
+            message: La formation est obligatoire pour un alternant.
+            path: /api/v1/admin/users
+
+  schemas:
+    RoleCode:
+      type: string
+      description: Rôle global. `ALTERNANT` et `ADMINISTRATEUR` sont exclusifs (D-052).
+      enum: [ADMINISTRATEUR, RESPONSABLE_PEDAGOGIQUE, REFERENT_M2I, REFERENT_MAALSI, PORTEUR, ALTERNANT, TUTEUR, EXPERT]
+    ProgramCode:
+      type: string
+      description: Code de la formation (D-068).
+      enum: [M2I, MAALSI]
+    AccountStatus:
+      type: string
+      description: État du compte. Seul `ACTIF` peut se connecter.
+      enum: [INVITE, ACTIF, DESACTIVE]
+    Password:
+      type: string
+      minLength: 12
+      maxLength: 128
+      description: Politique **provisoire** (hypothèse de la maquette, 12 caractères minimum) — à confirmer.
+    PasswordChange:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string }
+        newPassword: { $ref: '#/components/schemas/Password' }
+    UserSummary:
+      type: object
+      description: Profil minimal.
+      required: [id, lastName, firstName, email]
+      properties:
+        id: { type: string, format: uuid }
+        lastName: { type: string }
+        firstName: { type: string }
+        email: { type: string, format: email }
+    UserProfile:
+      allOf:
+        - $ref: '#/components/schemas/UserSummary'
+        - type: object
+          required: [active, programCode, cohort]
+          properties:
+            active: { type: boolean, description: "Dérivé de l'état du compte : `ACTIF`." }
+            programCode:
+              description: Formation — renseignée pour un alternant, `null` sinon.
+              oneOf:
+                - $ref: '#/components/schemas/ProgramCode'
+                - type: 'null'
+            cohort:
+              type: [string, 'null']
+              description: Promotion (D-024 règle 6), texte libre — renseignée pour un alternant, `null` sinon.
+    UserProfilePage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/UserProfile' }
+    UserRoles:
+      type: object
+      required: [id, roles]
+      properties:
+        id: { type: string, format: uuid }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/RoleCode' }
+    Tutorship:
+      type: object
+      description: Rattachement tuteur–alternant (D-060). `endAt` nul tant qu'il est en cours.
+      required: [tutorId, apprentice, startAt, endAt]
+      properties:
+        tutorId: { type: string, format: uuid }
+        apprentice: { $ref: '#/components/schemas/UserSummary' }
+        startAt: { type: string, format: date-time }
+        endAt: { type: [string, 'null'], format: date-time }
+    AdminUser:
+      type: object
+      required: [id, lastName, firstName, email, status, roles, programCode, cohort, createdAt, deactivatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        lastName: { type: string }
+        firstName: { type: string }
+        email: { type: string, format: email }
+        status: { $ref: '#/components/schemas/AccountStatus' }
+        roles:
+          type: array
+          items: { $ref: '#/components/schemas/RoleCode' }
+        programCode:
+          oneOf:
+            - $ref: '#/components/schemas/ProgramCode'
+            - type: 'null'
+        cohort: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        deactivatedAt: { type: [string, 'null'], format: date-time }
+    AdminUserPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/AdminUser' }
+    AdminUserCreate:
+      type: object
+      required: [lastName, firstName, email, roles]
+      additionalProperties: false
+      properties:
+        lastName: { type: string, minLength: 1, maxLength: 100 }
+        firstName: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 254 }
+        roles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/RoleCode' }
+        programCode: { $ref: '#/components/schemas/ProgramCode' }
+        cohort: { type: string, maxLength: 20 }
+    AdminUserUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: Seule la désactivation est prévue dans cette version ; la réactivation n'est pas tranchée.
+      properties:
+        roles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/RoleCode' }
+        status: { type: string, const: DESACTIVE }
+        programCode: { $ref: '#/components/schemas/ProgramCode' }
+        cohort: { type: string, maxLength: 20 }
+    PageMeta:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalElements: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    Error:
+      type: object
+      description: Format d'erreur commun. `code` est stable ; `message` est destiné à l'affichage et peut évoluer.
+      required: [timestamp, status, code, message, path]
+      properties:
+        timestamp: { type: string, format: date-time }
+        status: { type: integer }
+        code: { type: string, examples: [NON_AUTHENTIFIE, ACCES_REFUSE, RESSOURCE_INTROUVABLE] }
+        message: { type: string }
+        path: { type: string }
+    OAuthError:
+      type: object
+      description: Format d'erreur OAuth 2 (RFC 6749 §5.2), propre aux routes `/oauth2/*`.
+      required: [error]
+      properties:
+        error: { type: string }
+        error_description: { type: string }
+    OpenidConfiguration:
+      type: object
+      required: [issuer, authorization_endpoint, token_endpoint, jwks_uri]
+      additionalProperties: true
+      properties:
+        issuer: { type: string, format: uri }
+        authorization_endpoint: { type: string, format: uri }
+        token_endpoint: { type: string, format: uri }
+        jwks_uri: { type: string, format: uri }
+        response_types_supported: { type: array, items: { type: string } }
+        grant_types_supported: { type: array, items: { type: string } }
+        code_challenge_methods_supported: { type: array, items: { type: string } }
+        id_token_signing_alg_values_supported: { type: array, items: { type: string } }
+        scopes_supported: { type: array, items: { type: string } }
+    Jwk:
+      type: object
+      required: [kty, kid, n, e]
+      properties:
+        kty: { type: string, const: RSA }
+        kid: { type: string }
+        use: { type: string, const: sig }
+        alg: { type: string, const: RS256 }
+        n: { type: string, description: "Module RSA, base64url." }
+        e: { type: string, description: "Exposant RSA, base64url." }
+    Jwks:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items: { $ref: '#/components/schemas/Jwk' }
+    TokenResponse:
+      type: object
+      required: [access_token, id_token, token_type, expires_in]
+      properties:
+        access_token: { type: string, description: JWT RS256 — à envoyer aux API. }
+        id_token: { type: string, description: "JWT RS256 — identité, pour l'affichage." }
+        token_type: { type: string, const: Bearer }
+        expires_in: { type: integer, description: Durée de vie en secondes (ADR-003). }
+        scope: { type: string }
+
+  examples:
+    decouverte:
+      value:
+        issuer: http://localhost:9000
+        authorization_endpoint: http://localhost:9000/oauth2/authorize
+        token_endpoint: http://localhost:9000/oauth2/token
+        jwks_uri: http://localhost:9000/.well-known/jwks.json
+        response_types_supported: [code]
+        grant_types_supported: [authorization_code]
+        code_challenge_methods_supported: [S256]
+        id_token_signing_alg_values_supported: [RS256]
+        scopes_supported: [openid, profile, email]
+    jwksExemple:
+      summary: Clé d'EXEMPLE — vérifie les jetons d'exemple, jamais utilisée par bsf-auth
+      value:
+        keys:
+          - { kty: RSA, kid: exemple-2026-12, use: sig, alg: RS256, e: AQAB, n: s2kCmke2ainyVkyOPdHF773s9SHN43Tj-rhko1WBVxO7iXHiprKoVKHu7nZxiX2FU0NhUJ1Hax3WImyUK9mcws2bNLpGs21SRDN_tf0Q6WaJVm__YSbD1MLfaNWN30gYrdpelkc7SGEbi2LhcsIM-6aVwj2MO5AiVisfALD2VqqkJHBwV6zhq4gz3rWwI6GBvmqqPkmK9YG4Vg_kg6_oFq3mHrKwV06Tthc1h38wZg8X-c7840XdNMeVk7HWBe9puAQuSRiXIScrsHCiG4Mv0HtUD0PS_BlFxr63CCeRtR7HL871OPO-Vk_wAtPiBA0d9qWspAgrC41tcZaK8ssnvw }
+    jetonAcces:
+      summary: Jeton d'accès d'exemple (Alice, alternante M2I), vérifiable avec la clé d'exemple
+      value: eyJhbGciOiJSUzI1NiIsImtpZCI6ImV4ZW1wbGUtMjAyNi0xMiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjkwMDAiLCJzdWIiOiIwYjZmMWMyYS00ZDNlLTRmNWEtOGI2Yy03ZDhlOWYwYTFiMmMiLCJlbWFpbCI6ImFsaWNlLm1hcnRpbkBleGVtcGxlLnRlc3QiLCJyb2xlcyI6WyJBTFRFUk5BTlQiXSwiYXVkIjoicGFzc2Vwb3J0LWRldiIsInNjb3BlIjoib3BlbmlkIHByb2ZpbGUgZW1haWwiLCJpYXQiOjE3OTczMjUyMDAsIm5iZiI6MTc5NzMyNTIwMCwiZXhwIjoxODE0Mzk5OTk5LCJqdGkiOiI1YzFkOWUwYS0zYjJmLTRhNmMtOWQ4ZS03ZjZhNWI0YzNkMmUifQ.fLRNJJ98xYPOaLwKlPREl13kOoJ994i_MZcXfqrEPgkHjqgMM3Jd3t_DLp9mJSL87yfyb6UnhipLHm3CZO5Mx6iLhAMXKuZ144FIEOha10EgnEvMJf935tZFOxH11YnymOt3bVkpShcnsqESYk8-TXLg5YbIJbcuhcU6obpbg2trUSPXNeLUjcERMCVusoZ8V8hvDwr3CJD2o2nzcziXU5O0FSKkjoAQGf_x7aMOl1KpyTwHjBCrq7CQezMaE4CPkmsIdyVsvAtL-ZIwdLFdtq0uhk1fC_7zBLBMwYzS7liDkKeRBSqBsKYXUf1skMDm47eCuVoZEMqKT7WqWJFnrg
+    jetonExpire:
+      summary: Jeton d'exemple EXPIRÉ (01/12/2026) — doit être refusé
+      value: eyJhbGciOiJSUzI1NiIsImtpZCI6ImV4ZW1wbGUtMjAyNi0xMiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjkwMDAiLCJzdWIiOiIwYjZmMWMyYS00ZDNlLTRmNWEtOGI2Yy03ZDhlOWYwYTFiMmMiLCJlbWFpbCI6ImFsaWNlLm1hcnRpbkBleGVtcGxlLnRlc3QiLCJyb2xlcyI6WyJBTFRFUk5BTlQiXSwiYXVkIjoicGFzc2Vwb3J0LWRldiIsInNjb3BlIjoib3BlbmlkIHByb2ZpbGUgZW1haWwiLCJpYXQiOjE3OTYxMTU2MDAsIm5iZiI6MTc5NjExNTYwMCwiZXhwIjoxNzk2MTE3NDAwLCJqdGkiOiI2ZDJlMGYxYi00YzNhLTRiN2QtOGU5Zi04YTdiNmM1ZDRlM2YifQ.mz8aqEyJssKkDMD_rZRrpO48HPqizcWCSGTstQayR4IoXkO4nrpA_atLvD1g3B6rXwMgo-qkCLIMyCNScLWen8VnPCgSvsJ_9o66zxCHX2-QbcCiMTuhMnUK73tuSoWp554BcnlU3VRJGyp-nmbKlbxjrfWbCORg1lUigP8z2jFQnpqfswgVNtSKpmjUYBRdPrQkXiJPOBGV3jxPZf6MIo-pLfH3hUvSbFA4LKJo2vbqkEc294hXJbKbD3U50OjqKAp58z_Vw9DTMa6QtJNZP--XzAWQZSIRcdyqmY0Cv0Witya9Tq9Y-CQau6KJOaXZnMuu6wdxiBhscrI8fKoDJg
+    reponseJetons:
+      value:
+        access_token: eyJhbGciOiJSUzI1NiIsImtpZCI6ImV4ZW1wbGUtMjAyNi0xMiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjkwMDAiLCJzdWIiOiIwYjZmMWMyYS00ZDNlLTRmNWEtOGI2Yy03ZDhlOWYwYTFiMmMiLCJlbWFpbCI6ImFsaWNlLm1hcnRpbkBleGVtcGxlLnRlc3QiLCJyb2xlcyI6WyJBTFRFUk5BTlQiXSwiYXVkIjoicGFzc2Vwb3J0LWRldiIsInNjb3BlIjoib3BlbmlkIHByb2ZpbGUgZW1haWwiLCJpYXQiOjE3OTczMjUyMDAsIm5iZiI6MTc5NzMyNTIwMCwiZXhwIjoxODE0Mzk5OTk5LCJqdGkiOiI1YzFkOWUwYS0zYjJmLTRhNmMtOWQ4ZS03ZjZhNWI0YzNkMmUifQ.fLRNJJ98xYPOaLwKlPREl13kOoJ994i_MZcXfqrEPgkHjqgMM3Jd3t_DLp9mJSL87yfyb6UnhipLHm3CZO5Mx6iLhAMXKuZ144FIEOha10EgnEvMJf935tZFOxH11YnymOt3bVkpShcnsqESYk8-TXLg5YbIJbcuhcU6obpbg2trUSPXNeLUjcERMCVusoZ8V8hvDwr3CJD2o2nzcziXU5O0FSKkjoAQGf_x7aMOl1KpyTwHjBCrq7CQezMaE4CPkmsIdyVsvAtL-ZIwdLFdtq0uhk1fC_7zBLBMwYzS7liDkKeRBSqBsKYXUf1skMDm47eCuVoZEMqKT7WqWJFnrg
+        id_token: eyJhbGciOiJSUzI1NiIsImtpZCI6ImV4ZW1wbGUtMjAyNi0xMiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjkwMDAiLCJzdWIiOiIwYjZmMWMyYS00ZDNlLTRmNWEtOGI2Yy03ZDhlOWYwYTFiMmMiLCJlbWFpbCI6ImFsaWNlLm1hcnRpbkBleGVtcGxlLnRlc3QiLCJyb2xlcyI6WyJBTFRFUk5BTlQiXSwiYXVkIjoicGFzc2Vwb3J0LWRldiIsImlhdCI6MTc5NzMyNTIwMCwiZXhwIjoxODE0Mzk5OTk5LCJhdXRoX3RpbWUiOjE3OTczMjUyMDAsInNpZCI6ImV4ZW1wbGUtc2Vzc2lvbiJ9.UVkzYDt_JeItW1lJ9jEaa6u9ZuSQb0k4znLZYg5AlxfBLo2KgdNcB1FbfWbpb1Z0khjOB23Csl3W5nPzXcaDH6P8Y0ccmEbpiQ4aZJqspYWWK7xbkYtMJZW3VUam95LhxwICMHDmcQD4WRY4TzneUfHkUpZJgIej8_4C-YS1IvAolHT4QaYUSrBlNL0NMxeQr6BKJXNqWvMw97MdVtqvtfL2cOqqxJcnd9PzzSe4bXAAPK9ZgtNwqZoBMfwaeljDbU6latHSQ5LS740dRuyTBOQTqjZF3erh80D3pr0HQn3vy6IjgdCXgt9Pc3Jbqeuc4-h8NL25B0IZR09kRTcj0w
+        token_type: Bearer
+        expires_in: 1800
+        scope: openid profile email
+    profilAlice:
+      value:
+        id: 0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+        lastName: Martin
+        firstName: Alice
+        email: alice.martin@exemple.test
+        active: true
+        programCode: M2I
+        cohort: 2025-2027
+    pageAlternantsM2I:
+      value:
+        content:
+          - id: 0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+            lastName: Martin
+            firstName: Alice
+            email: alice.martin@exemple.test
+            active: true
+            programCode: M2I
+            cohort: 2025-2027
+          - id: 7c3a8d9b-1e0f-4a2b-9c4d-4e5f6a7b8c9d
+            lastName: Nguyen
+            firstName: Hugo
+            email: hugo.nguyen@exemple.test
+            active: true
+            programCode: M2I
+            cohort: 2025-2027
+        page: 0
+        size: 20
+        totalElements: 2
+        totalPages: 1
+    resumeClaire:
+      value:
+        id: 2d8b3e4c-6f5a-4b7c-8d9e-9f0a1b2c3d4e
+        lastName: Durand
+        firstName: Claire
+        email: claire.durand@exemple.test
+    rattachementsClaire:
+      value:
+        - tutorId: 2d8b3e4c-6f5a-4b7c-8d9e-9f0a1b2c3d4e
+          apprentice:
+            id: 0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+            lastName: Martin
+            firstName: Alice
+            email: alice.martin@exemple.test
+          startAt: '2026-09-01T08:00:00Z'
+          endAt: null
+    referentsM2I:
+      value:
+        - id: 3e9c4f5d-7a6b-4c8d-9e0f-0a1b2c3d4e5f
+          lastName: Leroy
+          firstName: David
+          email: david.leroy@exemple.test
+    adminAliceInvitee:
+      value:
+        id: 0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+        lastName: Martin
+        firstName: Alice
+        email: alice.martin@exemple.test
+        status: INVITE
+        roles: [ALTERNANT]
+        programCode: M2I
+        cohort: 2025-2027
+        createdAt: '2026-12-15T09:00:00Z'
+        deactivatedAt: null
+    adminBrunoDesactive:
+      value:
+        id: 1c7a2d3b-5e4f-4a6b-9c7d-8e9f0a1b2c3d
+        lastName: Petit
+        firstName: Bruno
+        email: bruno.petit@exemple.test
+        status: DESACTIVE
+        roles: [ALTERNANT]
+        programCode: MAALSI
+        cohort: 2025-2027
+        createdAt: '2026-09-01T08:00:00Z'
+        deactivatedAt: '2026-12-15T09:00:00Z'
+    pageAdmin:
+      value:
+        content:
+          - id: 5a1e6b7f-9c8d-4e0f-9a2b-2c3d4e5f6a7b
+            lastName: Moreau
+            firstName: Fanny
+            email: fanny.moreau@exemple.test
+            status: ACTIF
+            roles: [RESPONSABLE_PEDAGOGIQUE, PORTEUR]
+            programCode: null
+            cohort: null
+            createdAt: '2026-09-01T08:00:00Z'
+            deactivatedAt: null
+          - id: 2d8b3e4c-6f5a-4b7c-8d9e-9f0a1b2c3d4e
+            lastName: Durand
+            firstName: Claire
+            email: claire.durand@exemple.test
+            status: ACTIF
+            roles: [TUTEUR]
+            programCode: null
+            cohort: null
+            createdAt: '2026-09-01T08:00:00Z'
+            deactivatedAt: null
+        page: 0
+        size: 20
+        totalElements: 2
+        totalPages: 1
