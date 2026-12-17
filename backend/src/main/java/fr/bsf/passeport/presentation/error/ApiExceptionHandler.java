@@ -1,0 +1,96 @@
+package fr.bsf.passeport.presentation.error;
+
+import java.time.Instant;
+import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import fr.bsf.passeport.application.exception.ApplicationException;
+import fr.bsf.passeport.application.exception.ErrorCode;
+import jakarta.servlet.http.HttpServletRequest;
+
+/**
+ * Turns every exception raised by a controller into the common error format.
+ */
+@RestControllerAdvice
+public class ApiExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    /** Exceptions thrown by the use cases. */
+    @ExceptionHandler(ApplicationException.class)
+    public ResponseEntity<ApiError> handleApplication(ApplicationException ex, HttpServletRequest request) {
+        return build(statusOf(ex.getCode()), ex.getCode(), ex.getMessage(), request);
+    }
+
+    /** Invalid request body (Bean Validation on a {@code @Valid} DTO). */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest request) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getField() + " : " + error.getDefaultMessage())
+                .collect(Collectors.joining(", "));
+        if (message.isEmpty()) {
+            message = ErrorCode.INVALID_REQUEST.defaultMessage();
+        }
+        return build(HttpStatusCode.valueOf(400), ErrorCode.INVALID_REQUEST, message, request);
+    }
+
+    /** Unreadable JSON body or parameter of the wrong type (for example a bad UUID). */
+    @ExceptionHandler({HttpMessageNotReadableException.class, TypeMismatchException.class})
+    public ResponseEntity<ApiError> handleBadInput(Exception ex, HttpServletRequest request) {
+        return build(HttpStatusCode.valueOf(400), ErrorCode.INVALID_REQUEST,
+                ErrorCode.INVALID_REQUEST.defaultMessage(), request);
+    }
+
+    /** Spring MVC errors (unknown route, wrong method...) and unexpected errors. */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiError> handleOther(Exception ex, HttpServletRequest request) {
+        if (ex instanceof ErrorResponse errorResponse) {
+            HttpStatusCode status = errorResponse.getStatusCode();
+            ErrorCode code = codeFor(status);
+            return build(status, code, code.defaultMessage(), request);
+        }
+        log.error("Unexpected error on {} {}", request.getMethod(), request.getRequestURI(), ex);
+        return build(HttpStatusCode.valueOf(500), ErrorCode.INTERNAL_ERROR,
+                ErrorCode.INTERNAL_ERROR.defaultMessage(), request);
+    }
+
+    /** HTTP status of each error code. */
+    static HttpStatusCode statusOf(ErrorCode code) {
+        int status = switch (code) {
+            case INVALID_REQUEST -> 400;
+            case UNAUTHENTICATED -> 401;
+            case ACCESS_DENIED -> 403;
+            case RESOURCE_NOT_FOUND -> 404;
+            case INTERNAL_ERROR -> 500;
+            case SKILL_ALREADY_ACQUIRED, PROOF_ALREADY_DECIDED,
+                 COMMENT_REQUIRED, SELF_VALIDATION_FORBIDDEN -> 422;
+        };
+        return HttpStatusCode.valueOf(status);
+    }
+
+    /** General error code for an HTTP status raised by Spring. */
+    static ErrorCode codeFor(HttpStatusCode status) {
+        return switch (status.value()) {
+            case 401 -> ErrorCode.UNAUTHENTICATED;
+            case 403 -> ErrorCode.ACCESS_DENIED;
+            case 404 -> ErrorCode.RESOURCE_NOT_FOUND;
+            default -> status.is4xxClientError() ? ErrorCode.INVALID_REQUEST : ErrorCode.INTERNAL_ERROR;
+        };
+    }
+
+    private static ResponseEntity<ApiError> build(HttpStatusCode status, ErrorCode code, String message,
+                                                  HttpServletRequest request) {
+        ApiError body = new ApiError(Instant.now(), status.value(), code.name(), message, request.getRequestURI());
+        return ResponseEntity.status(status).body(body);
+    }
+}
