@@ -30,7 +30,7 @@ Les API des autres groupes (`bsf-auth`, Portail, Référentiel) sont des **ports
 
 - Git
 - Docker et Docker Compose
-- Java et Maven (pour travailler sur le back-end hors Docker)
+- Java 25 et Maven 3.9 (pour travailler sur le back-end hors Docker)
 - Node.js et Angular CLI (pour travailler sur le front hors Docker)
 
 ## Installation
@@ -54,6 +54,43 @@ docker compose up
 | Interface (Angular) | http://localhost:4201 |
 | API (Spring Boot) | http://localhost:8080 |
 | Base PostgreSQL | localhost:5432 |
+
+### Back-end seul (sans Docker)
+
+Depuis le dossier `backend/` :
+
+```bash
+cd backend
+mvn spring-boot:run
+```
+
+L'API démarre sur http://localhost:8080 avec le profil `dev`. 
+
+Vérifier qu'elle répond (dans un autre terminal) :
+
+| Besoin | Commande |
+|---|---|
+| Lancer avec le profil recette | `SPRING_PROFILES_ACTIVE=recette mvn spring-boot:run` |
+| Lancer avec le profil prod | `SPRING_PROFILES_ACTIVE=prod mvn spring-boot:run` |
+| Changer de port | `SERVER_PORT=8081 mvn spring-boot:run` |
+| Compiler | `mvn compile` |
+| Lancer les tests | `mvn test` |
+
+### Format des erreurs de l'API
+
+Toutes les erreurs ont la même forme, sans trace technique :
+
+```json
+{
+  "timestamp": "2026-12-17T16:30:00Z",
+  "status": 404,
+  "code": "RESOURCE_NOT_FOUND",
+  "message": "Ressource introuvable.",
+  "path": "/api/v1/inconnu"
+}
+```
+
+`code` est stable et en anglais (`UNAUTHENTICATED`, `ACCESS_DENIED`, `RESOURCE_NOT_FOUND`, `INVALID_REQUEST`, `INTERNAL_ERROR`, et les codes métier en 422) ; `message` est en français, destiné à l'utilisateur.
 
 ## Conventions
 

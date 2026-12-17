@@ -1,0 +1,6 @@
+# Profil dev : poste du développeur.
+
+logging:
+  level:
+    fr.bsf.passeport: DEBUG
+    org.springframework.web: DEBUG
