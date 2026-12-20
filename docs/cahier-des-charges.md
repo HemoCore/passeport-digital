@@ -258,7 +258,7 @@ La charte est créée par notre groupe  ; elle est appliquée dans les maquettes
 | Couleur principale | Vert sapin #063B3B : boutons, titres, menu actif |
 | Couleur d'accent | Vert émeraude doux #2E9E5B : barres de progression et petits détails, jamais sous du texte blanc ; le bouton « Valider » choisi utilise un vert plus foncé, #1F7A47, pour que son texte blanc reste lisible. Le logo garde ses verts d'origine |
 | Couleur secondaire | Ocre #B4581A (texte en #9A4A14) sur fond #FCEFE3 : éléments « à faire » et compléments demandés |
-| Fonds et bordures | Fond de page #F3F6F4, cartes blanches, bordures #E3E8E6 |
+| Fonds et bordures | Fond de page #F2F7F5, cartes blanches, bordures #E3E8E6 |
 | Typographie | Inter ; texte 16 px, libellés 14 px minimum, titres de page 32 px, titres de section 22 px |
 
 **Badges de statut** (fond clair, texte foncé, icône)

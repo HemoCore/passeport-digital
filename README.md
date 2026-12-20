@@ -31,7 +31,7 @@ Les API des autres groupes (`bsf-auth`, Portail, Référentiel) sont des **ports
 - Git
 - Docker et Docker Compose
 - Java 25 et Maven 3.9 (pour travailler sur le back-end hors Docker)
-- Node.js et Angular CLI (pour travailler sur le front hors Docker)
+- Node.js 22.22.3 ou plus récent (ou 24.15 et plus) et pnpm 10 (pour travailler sur le front hors Docker)
 
 ## Installation
 
@@ -75,6 +75,29 @@ Vérifier qu'elle répond (dans un autre terminal) :
 | Changer de port | `SERVER_PORT=8081 mvn spring-boot:run` |
 | Compiler | `mvn compile` |
 | Lancer les tests | `mvn test` |
+
+### Front-end seul (sans Docker)
+
+Le front utilise **Angular 22** (22.3), TypeScript 6 et pnpm. Angular CLI est installé avec le projet : pas besoin de l'installer globalement.
+
+Depuis le dossier `frontend/` :
+
+```bash
+cd frontend
+pnpm install
+pnpm start
+```
+
+L'interface démarre sur http://localhost:4201 (`/alternant/tableau-de-bord` pour l'espace alternant, `/validateur/tableau-de-bord` pour l'espace validateur). La page se recharge à chaque modification.
+
+| Besoin | Commande |
+|---|---|
+| Compiler | `pnpm build` (résultat dans `dist/passeport/`) |
+| Lancer les tests | `pnpm test` |
+| Créer un composant | `pnpm ng generate component pages/<espace>/<page>/<nom> --flat` |
+| Vérifier les versions | `pnpm ng version` |
+
+La charte graphique (couleurs, police Inter, tailles) est définie en variables CSS dans `frontend/src/styles/_tokens.scss` : les composants utilisent ces variables, jamais de valeurs en dur.
 
 ### Format des erreurs de l'API
 
