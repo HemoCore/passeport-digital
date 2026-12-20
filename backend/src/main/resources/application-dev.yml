@@ -1,6 +1,15 @@
 # Profil dev : poste du développeur.
+# Base locale lancée par docker compose (docker-compose.yml à la racine du dépôt).
+# Valeurs par défaut fictives, réservées au poste local ; surchargeables par variables d'environnement.
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:${DB_PORT:5432}/${DB_NAME:passeport}}
+    username: ${DB_USERNAME:passeport}
+    password: ${DB_PASSWORD:passeport}
 
 logging:
   level:
     fr.bsf.passeport: DEBUG
     org.springframework.web: DEBUG
+    org.flywaydb: INFO
