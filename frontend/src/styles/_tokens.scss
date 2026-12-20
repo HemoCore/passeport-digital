@@ -1,0 +1,63 @@
+
+// Components must use these variables, never hard-coded values.
+
+:root {
+  // Brand colors
+  --color-primary: #063B3B;          // buttons, titles, active menu
+  --color-primary-hover: #032E2E;
+  --color-accent: #2E9E5B;           // progress bars, small details (never under white text)
+  --color-validate: #1F7A47;         // "Valider" button (white text stays readable)
+  --color-secondary: #B4581A;        // ochre: to-do items, changes requested
+  --color-secondary-text: #9A4A14;
+  --color-secondary-bg: #FCEFE3;
+
+  // Text
+  --color-text: #173333;
+  --color-text-muted: #5B625E;
+  --color-text-subtle: #89908C;
+  --color-text-faint: #A1A7A3;
+
+  // Backgrounds and borders
+  --color-page-bg: #F2F7F5;          // mockup value (charter: #F3F6F4)
+  --color-card-bg: #FFFFFF;
+  --color-border: #E3E8E6;
+  --color-border-light: #EDF0EE;
+  --color-sidebar-border: #E1E6E2;
+  --color-header-border: #D8E3DC;
+  --color-page-glow: rgba(20, 194, 20, 0.07);       // light green halo, top right of the page
+  --shadow-header: 0 1px 8px rgba(22, 77, 53, 0.035);
+
+  // Navigation
+  --color-nav-active-bg: #E5F0E9;
+  --color-nav-hover-bg: #F2F4F2;
+  --color-nav-icon: #7B827E;
+  --color-avatar-bg: #DCEAE1;
+  --color-role-badge-bg: #E4F0E9;
+
+  // Status badges
+  --badge-acquired-bg: #E6F4EC;
+  --badge-acquired-text: #1F7A47;
+  --badge-worked-bg: #FCEFE3;
+  --badge-worked-text: #9A4A14;
+  --badge-targeted-bg: #EDF1F4;
+  --badge-targeted-text: #45556A;
+  --badge-pending-bg: #EEF0F2;
+  --badge-pending-text: #5B6470;
+  --badge-rejected-bg: #FCE8E8;
+  --badge-rejected-text: #A32020;
+
+  // Typography
+  --font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-size-label: 14px;           // minimum size
+  --font-size-small: 15px;
+  --font-size-body: 16px;
+  --font-size-section-title: 22px;
+  --font-size-page-title: 32px;
+
+  // Layout
+  --sidebar-width: 280px;
+  --header-height: 88px;
+  --content-max-width: 1280px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+}
