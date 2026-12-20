@@ -1,0 +1,38 @@
+<div class="logo">
+  <img src="passport-logo-horizontal.png" alt="Passeport Digital" width="220" height="73" />
+</div>
+
+<nav class="nav" [attr.aria-label]="menu().sectionLabel">
+  <p class="section-label">{{ menu().sectionLabel }}</p>
+  @for (item of menu().items; track item.link) {
+    <ng-container *ngTemplateOutlet="navLink; context: { $implicit: item }" />
+  }
+</nav>
+
+<div class="footer">
+  <ng-container *ngTemplateOutlet="navLink; context: { $implicit: menu().settings }" />
+
+  <div class="user">
+    <span class="avatar" aria-hidden="true">{{ user().initials }}</span>
+    <span class="user-text">
+      <span class="user-name">{{ user().firstName }} {{ user().lastName }}</span>
+      <span class="user-role">{{ user().role }}</span>
+    </span>
+  </div>
+</div>
+
+<ng-template #navLink let-item>
+  <a
+    class="nav-item"
+    [routerLink]="item.link"
+    routerLinkActive="active"
+    ariaCurrentWhenActive="page"
+  >
+    <svg class="nav-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      @for (d of item.iconPaths; track $index) {
+        <path [attr.d]="d" />
+      }
+    </svg>
+    <span>{{ item.label }}</span>
+  </a>
+</ng-template>
