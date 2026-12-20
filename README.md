@@ -55,9 +55,45 @@ docker compose up
 | API (Spring Boot) | http://localhost:8080 |
 | Base PostgreSQL | localhost:5432 |
 
+### Base de données
+
+Le Passeport a sa propre base PostgreSQL 18, lancée par Docker Compose (service `db`, conteneur `passeport-db`). Le back-end en a besoin pour démarrer : lancer la base d'abord.
+
+Depuis la racine du dépôt :
+
+```bash
+cp .env.example .env      # une seule fois, puis adapter les valeurs si besoin
+docker compose up -d --wait
+```
+
+| Besoin | Commande |
+|---|---|
+| Vérifier que la base tourne | `docker compose ps` (état `healthy`) |
+| Arrêter la base (données gardées) | `docker compose down` |
+| Repartir d'une base vide | `docker compose down -v`, puis `docker compose up -d --wait` |
+| Ouvrir une console SQL | `docker exec -it passeport-db psql -U passeport -d passeport` |
+
+**Configuration** : le fichier `.env` (jamais commité, modèle dans `.env.example`) contient des valeurs fictives pour le poste local.
+
+| Variable | Rôle | Valeur locale par défaut |
+|---|---|---|
+| `DB_NAME` | Nom de la base | `passeport` |
+| `DB_USERNAME` | Utilisateur | `passeport` |
+| `DB_PASSWORD` | Mot de passe | `passeport` |
+| `DB_PORT` | Port de la base sur le poste | `5432` |
+| `DB_URL` | Adresse JDBC complète (recette et prod, obligatoire) | construite à partir de `DB_PORT` et `DB_NAME` en `dev` |
+
+Si le port 5432 est déjà pris par une autre base, mettre `DB_PORT=5433` dans `.env` **et** lancer le back-end avec la même valeur (`DB_PORT=5433 mvn spring-boot:run`) : Spring ne lit pas le fichier `.env`.
+
+En recette et en prod, `DB_URL`, `DB_USERNAME` et `DB_PASSWORD` sont obligatoires : sans elles, l'API refuse de démarrer.
+
+**Migrations** : les tables sont créées par Flyway, à partir des scripts de `backend/src/main/resources/db/migration/` (`V1__create_passeport_tables.sql` pour les 6 tables). Elles s'appliquent automatiquement au démarrage du back-end. Au démarrage, Hibernate vérifie aussi que les entités JPA correspondent aux tables, sans jamais les modifier.
+
+Pour changer le schéma, ajouter un nouveau script `V2__description.sql`, `V3__…` : ne jamais modifier une migration déjà fusionnée dans `develop`, car Flyway refuserait de démarrer sur les bases où elle a déjà été appliquée.
+
 ### Back-end seul (sans Docker)
 
-Depuis le dossier `backend/` :
+Prérequis : la base est lancée (voir « Base de données »). Depuis le dossier `backend/` :
 
 ```bash
 cd backend
@@ -67,6 +103,12 @@ mvn spring-boot:run
 L'API démarre sur http://localhost:8080 avec le profil `dev`. 
 
 Vérifier qu'elle répond (dans un autre terminal) :
+
+```bash
+curl http://localhost:8080/api/v1/status
+```
+
+Réponse attendue : `{"status":"UP","application":"passeport","version":"0.1.0-SNAPSHOT","profiles":["dev"],"timestamp":"…"}`.
 
 | Besoin | Commande |
 |---|---|
