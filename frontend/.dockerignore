@@ -1,0 +1,9 @@
+# Fichiers inutiles à la construction de l'image (les dépendances sont réinstallées dans l'image)
+node_modules/
+dist/
+.angular/
+.vscode/
+.idea/
+.env
+*.env
+*.log
