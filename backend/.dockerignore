@@ -1,0 +1,7 @@
+# Fichiers inutiles à la construction de l'image
+target/
+.idea/
+*.iml
+.env
+*.env
+*.log

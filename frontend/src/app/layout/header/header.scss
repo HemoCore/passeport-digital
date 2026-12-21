@@ -1,0 +1,35 @@
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header-height);
+  padding: 0 32px;
+  background: var(--color-card-bg);
+  border-bottom: 1px solid var(--color-header-border);
+  box-shadow: var(--shadow-header);
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.role-badge {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--color-role-badge-bg);
+  color: var(--color-primary);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}

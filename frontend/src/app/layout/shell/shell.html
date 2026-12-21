@@ -1,0 +1,8 @@
+<app-sidebar [space]="space()" [user]="user()" />
+
+<div class="main">
+  <app-header [title]="title()" [roleBadge]="roleBadge()" />
+  <main class="content">
+    <router-outlet />
+  </main>
+</div>

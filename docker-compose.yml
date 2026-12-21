@@ -1,0 +1,63 @@
+# Environnement local du Passeport Digital : front (Angular + Nginx), back (Spring Boot) et base PostgreSQL.
+# Valeurs lues dans le fichier .env (modèle : .env.example), avec des valeurs fictives par défaut.
+#
+#   docker compose up --build        # tout construire et lancer (http://localhost:4201)
+#   docker compose up -d --wait db   # la base seule, pour développer avec pnpm start / mvn spring-boot:run
+#   docker compose down              # tout arrêter (les données sont gardées dans le volume)
+#   docker compose down -v           # tout arrêter et effacer les données
+
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: passeport-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-passeport}
+      POSTGRES_USER: ${DB_USERNAME:-passeport}
+      # Mot de passe fictif du poste local ; à définir dans .env pour le changer
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-passeport}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - passeport-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    image: passeport-backend
+    container_name: passeport-backend
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      # Dans le réseau Docker, la base s'appelle "db" et écoute toujours sur 5432
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-passeport}
+      DB_USERNAME: ${DB_USERNAME:-passeport}
+      DB_PASSWORD: ${DB_PASSWORD:-passeport}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/api/v1/status"]
+      interval: 5s
+      timeout: 3s
+      start_period: 30s
+      retries: 10
+
+  frontend:
+    build: ./frontend
+    image: passeport-frontend
+    container_name: passeport-frontend
+    environment:
+      API_URL: http://backend:8080
+    ports:
+      - "${FRONT_PORT:-4201}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  passeport-db-data:

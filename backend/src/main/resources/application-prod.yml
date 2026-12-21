@@ -1,0 +1,7 @@
+# Profil prod : production.
+# Les adresses et secrets sont fournis par variables d'environnement, jamais écrits ici.
+
+logging:
+  level:
+    root: WARN
+    fr.bsf.passeport: INFO
