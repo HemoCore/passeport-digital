@@ -137,7 +137,7 @@ L'alternant dépose, le validateur décide, et la compétence devient acquise d�
 
 **Cycle d'une preuve**
 
-*Diagram: Une compétence n’est acquise qu’après validation (cycle d'une preuve · une décision par compétence)*
+*Diagram: Une compétence n'est acquise qu'après validation (cycle d'une preuve · une décision par compétence)*
 
 Seul le complément renvoie la preuve « En attente » ; après un refus, l'alternant peut déposer une nouvelle preuve.
 
@@ -198,7 +198,7 @@ Le backlog est suivi dans Jira, espace Passeport Digital Project ([ouvrir dans J
 
 L'application est développée et déployée sur nos propres postes, avec nos moyens de déploiement .
 
-*Diagram: L’application tourne sur nos postes, avec Docker (architecture du Passeport · déploiement sur nos postes)*
+*Diagram: L'application tourne sur nos postes, avec Docker (architecture du Passeport · déploiement sur nos postes)*
 
 | Brique | Choix |
 | --- | --- |
@@ -224,7 +224,11 @@ L'application est développée et déployée sur nos propres postes, avec nos mo
 - Connexion commune OIDC, gérée par le service d'authentification du Portail (bsf-auth) ; la page de connexion, commune aux trois produits, porte la charte du Portail.
 - Jeton JWT signé en RS256, clé publique sur /.well-known/jwks.json. Champs : sub (UUID de l'utilisateur, jamais réaffecté), email, roles (une liste).
 - Le Passeport tourne sur le port 4201 en développement (Portail 4200, Référentiel 4202) ; son adresse de retour est http://localhost:4201/callback.
-- Le Passeport vérifie le jeton avec la clé publique ; il ne gère ni compte ni mot de passe. Le jeton n'est jamais transmis dans une adresse web.
+- Le Passeport vérifie la signature, l'émetteur et l'expiration du jeton avec la clé publique, mais pas l'audience (règle commune du contrat de bsf-auth) ; il ne gère ni compte ni mot de passe. Le jeton n'est jamais transmis dans une adresse web.
+- Flux authorization code avec PKCE, client public passeport-dev, sans secret ; /oauth2/authorize s'ouvre par une navigation du navigateur, jamais par un appel AJAX.
+- Le jeton d'accès dure 5 minutes, sans jeton de renouvellement : à l'expiration ou sur une erreur 401, le Passeport relance la connexion en gardant la saisie en cours ; tant que la session de bsf-auth est ouverte, aucun mot de passe n'est redemandé.
+- La déconnexion n'est pas encore dans le contrat de bsf-auth : elle viendra avec sa décision sur la durée des jetons (ADR-003).
+- Référence : contrat de bsf-auth dans le dépôt bsf-contracts : https://github.com/AsKing07/bsf-contracts/tree/main/auth
 - En développement, un générateur de jetons de test peut remplacer la connexion ; il est désactivé en production.
 
 **API du Référentiel**
