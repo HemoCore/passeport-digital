@@ -49,7 +49,48 @@ Le MCD compte 12 entités : 7 appartiennent au Portail ou au Référentiel, 5 au
 
 *Diagram: La partie commune relie utilisateurs, projets et compétences (MCD, vue 1 · partie commune (Portail, Référentiel))*
 
+ROLE · code · libelle\
+UTILISATEUR · id · nom · prenom · email · actif · date\_creation\
+FORMATION · code · libelle\
+PROJET · id · titre · description · statut · confidentiel\
+COMPETENCE · code · libelle · type · categorie · statut\
+SUIVI · id · date\_debut · date\_fin\
+LIVRABLE · id · titre · lien · statut · date\_validation\
+POSSÉDER\
+ÊTRE INSCRIT\
+PARTICIPER · role\_projet\
+ASSURER\
+SUIVRE ALTERNANT\
+RELEVER DE\
+CIBLER\
+proof\_details\
+CONTENIR\
+0,n · 1,n · 0,1 · 0,n · 0,n · 0,n · 0,n · 1,1 · 0,n · 1,1 · 1,1 · 0,n · 0,n · 0,n · 0,n · 1,1
+
 *Diagram: Le Passeport ajoute 5 entités autour de la preuve (MCD, vue 2 · entités du Passeport)*
+
+En couleur : entités du Passeport · en pointillé : entités de la vue 1, rappelées\
+UTILISATEUR · id\
+LIVRABLE · id\
+COMPETENCE · id\
+PROJET · id\
+PREUVE · id · type\_preuve · lien · contribution · date\_depot · date\_modification\
+PREUVE\_COMPETENCE · id · statut · commentaire · nom\_validateur · date\_decision · date\_maj · version\
+OBJECTIF · id · statut · date\_creation · date\_maj\
+HISTORIQUE · id · type\_objet · id\_objet · action · nom\_auteur · date\_action · ancien\_statut · nouveau\_statut · motif · donnees\_avant\
+PREFERENCE\_NOTIFICATION · type\_email · active\
+DÉPOSER\
+DÉCIDER\
+ÊTRE ASSIGNÉ\
+TRACER\
+PARAMÉTRER\
+COUVRIR\
+REVENDIQUER\
+ILLUSTRER\
+PROUVER\
+PORTER SUR\
+DÉCOULER DE\
+0,n · 1,1 · 0,n · 0,1 · 0,n · 1,1 · 0,n · 0,1 · 0,n · 1,1 · 1,n · 1,1 · 0,1 · 0,n · 1,1 · 0,n · 1,1 · 0,n · 1,1 · 0,n · 1,1 · 0,n
 
 Dans la vue 2, les entités de la vue 1 sont rappelées en pointillé, avec leur seul identifiant. Le tableau ci-dessous reprend toutes les associations et leurs cardinalités.
 
@@ -88,6 +129,18 @@ La base du Passeport contient 6 tables : 5 issues du MCD, et une table technique
 3. Une association vers une entité du Portail ou du Référentiel devient une colonne qui contient son identifiant, sans clé étrangère : obligatoire pour (1,1), facultative pour (0,1).
 
 *Diagram: Les tables du Passeport pointent vers les données communes (MLD, vue 2 · tables du Passeport)*
+
+En pointillé : données lues par API · « API » : identifiant stocké sans clé étrangère\
+APP\_USER · id · PK\
+DELIVERABLE · id · PK\
+SKILL · code · PK\
+PROJECT · id · PK\
+PROOF · id · PK · proof\_type · url · contribution · submitted\_at · modified\_at · apprentice\_id · API · project\_id · API · deliverable\_id · API\
+PROOF\_SKILL · id · PK · status · comment · validator\_name · decided\_at · updated\_at · version · proof\_id · FK · skill\_code · API · validator\_id · API\
+GOAL · id · PK · status · created\_at · updated\_at · apprentice\_id · API · project\_id · API · skill\_code · API\
+HISTORY · id · PK · object\_type · object\_id · action · author\_name · action\_at · old\_status · new\_status · reason · previous\_data · author\_id · API\
+NOTIFICATION\_PREFERENCE · user\_id · PK,API · email\_type · PK · active\
+EMAIL\_OUTBOX · id · PK · recipient\_email · subject · body · email\_type · status · attempts · created\_at · sent\_at · last\_error · table technique, sans lien
 
 **Schéma relationnel** (clé primaire en premier, # = clé étrangère interne, → = identifiant d'une donnée du Portail ou du Référentiel, sans clé étrangère, ? = facultatif)
 
@@ -128,7 +181,7 @@ Les noms des tables et des champs sont en anglais. La base du Passeport contient
 | Utilisateur | Jeton de connexion et API du Portail | id (sub du jeton, UUID jamais réaffecté), last\_name, first\_name, email, active, program (M2I ou MAALSI), roles |
 | Tuteur et alternants | API du Portail (GET /api/v1/users/{tutorId}/apprentices) | Alternants d'un tuteur ; un seul tuteur actif par alternant |
 | Alternants d'une formation, tuteur d'un alternant, référents d'une formation | API du Portail (les deux premiers prévus au contrat, les référents demandés) | Profil : identifiant, nom, prénom, e-mail, et pour un alternant sa formation et sa promotion. Sert aux référents et aux notifications |
-| Projet | API du Portail | id, title, description, program, status ; confidential plus tard (facultatif, absent = false) |
+| Projet | API du Portail | id, title, problem (le besoin), objectives (affiché sous le titre), programCode, status, startDate et endDate (dates réelles, facultatives) ; confidential réservé, pas encore renvoyé (absent = false) |
 | Participation | API du Portail | Membres d'un projet et leur rôle |
 | Compétences ciblées | API du Portail | skillRefId (code de la compétence dans le Référentiel) et proofDetails (précision facultative sur la preuve attendue) |
 | Livrable | API du Portail | id, project, title, url, status, validated\_at ; contributeurs = membres actifs du projet au moment du dépôt ; jamais supprimé |
@@ -236,7 +289,7 @@ Chaque liste est stockée en texte en majuscules avec une contrainte CHECK ; le 
 | history.action | CREATE, UPDATE, WITHDRAW, STATUS\_CHANGE | Création, Modification, Retrait, Changement de statut |
 | notification\_preference.email\_type | PROOF\_VALIDATED, CHANGES\_REQUESTED, PROOF\_REJECTED, NEW\_PROOF | Preuve validée, Complément demandé, Preuve refusée, Nouvelle preuve à valider |
 | email\_outbox.status | PENDING, SENT, FAILED | À envoyer, Envoyé, En échec |
-| Statuts de projet et de livrable | Vocabulaire du Portail (livrable : Déposé, Validé, Refusé) | Fournis par le Portail ; seuls les livrables validés sont à revendiquer |
+| Statuts de projet et de livrable | Projet : CADRE, EQUIPE\_AFFECTEE, EN\_COURS, TERMINE, CAPITALISE, ABANDONNE ; livrable : DEPOSE, VALIDE, REFUSE (seul VALIDE est lu par le Passeport) | Fournis par le Portail ; seuls les livrables validés sont à revendiquer |
 
 ## 7. Points à confirmer
 
@@ -257,7 +310,7 @@ Voici les données dont le Passeport a besoin et que le Portail doit lui fournir
 | Jeton de connexion | sub (UUID de l'utilisateur), email, roles (liste) | Savoir qui est connecté et quels écrans lui montrer |
 | Utilisateur | id, last\_name, first\_name, email, active, program (M2I ou MAALSI) | Afficher les noms, retrouver la formation d'un alternant |
 | Tuteur et alternants | Alternants d'un tuteur (GET /api/v1/users/{tutorId}/apprentices) ; alternants d'une formation et tuteur d'un alternant (prévus) ; référents d'une formation (à ajouter) | Filtrer les preuves à valider et les passeports visibles ; prévenir le tuteur et les référents d'un nouveau dépôt |
-| Projet | id, title, description, program, status ; confidential plus tard (facultatif) | Tableau de bord, détail du projet |
+| Projet | id, title, problem, objectives, programCode, status, startDate, endDate ; confidential plus tard (facultatif) | Tableau de bord, détail du projet |
 | Participation | Membres d'un projet et leur rôle | Savoir sur quels projets un alternant peut déposer |
 | Compétences ciblées | skillRefId (code de la compétence, par exemple SPRING\_BOOT) et proofDetails, pour chaque projet | Proposer les bonnes compétences au dépôt et afficher la preuve attendue |
 | Livrable | id, project\_id, title, url, status, validated\_at | Revendiquer un livrable validé comme preuve |
