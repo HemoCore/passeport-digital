@@ -240,11 +240,11 @@ Les noms des tables et des champs sont en anglais. La base du Passeport contient
 | --- | --- | --- |
 | Utilisateur | Jeton de connexion et API du Portail | id (sub du jeton, UUID jamais réaffecté), lastName, firstName, email, active, programCode (M2I ou MAALSI), cohort (promotion), roles |
 | Tuteur et alternants | API du Portail (GET /api/v1/users/{tutorId}/apprentices) | Alternants d'un tuteur ; un seul tuteur actif par alternant |
-| Alternants d'une formation, tuteur d'un alternant, référents d'une formation | API du Portail (les deux premiers prévus au contrat, les référents demandés) | Profil : identifiant, nom, prénom, e-mail, et pour un alternant sa formation et sa promotion. Sert aux référents et aux notifications |
+| Alternants d'une formation, tuteur d'un alternant, référents d'une formation | API de bsf-auth (prévus au contrat ; les référents sont renvoyés avec la responsable pédagogique et leurs rôles) | Profil : identifiant, nom, prénom, e-mail, et pour un alternant sa formation et sa promotion. Sert aux référents et aux notifications |
 | Projet | API du Portail | id, title, problem (le besoin), objectives (affiché sous le titre), programCode, status, startDate et endDate (dates réelles, facultatives) ; confidential réservé, pas encore renvoyé (absent = false) |
 | Participation | API du Portail | Membres d'un projet et leur rôle |
 | Compétences ciblées | API du Portail | skillRefId (code de la compétence dans le Référentiel) et proofDetails (précision facultative sur la preuve attendue) |
-| Livrable | API du Portail | id, project, title, url, status, validated\_at ; contributeurs = membres actifs du projet au moment du dépôt ; jamais supprimé |
+| Livrable | API du Portail | id, projectId, title, url, status, validatedAt, versionNumber, contributors (membres actifs à la date de dépôt) ; jamais supprimé |
 | Compétence | API du Référentiel | code (stable, par exemple SPRING\_BOOT), name, type, category, status (DRAFT, ACTIVE, DEPRECATED) ; une compétence DEPRECATED reste lisible par son code ; l'échelle de niveaux de 1 à 4 n'est pas utilisée |
 
 ### 5.2 Tables du Passeport
@@ -353,12 +353,11 @@ Chaque liste est stockée en texte en majuscules avec une contrainte CHECK ; le 
 
 ## 7. Points à confirmer
 
-Trois points restent à valider avec les autres groupes ou la responsable.
+Deux points restent à valider avec les autres groupes ou la responsable.
 
 | Point | Proposition | Avec qui |
 | --- | --- | --- |
 | Échelle de niveaux de 1 à 4 du Référentiel | Non utilisée par le Passeport, qui garde deux états (ciblée, acquise) ; à signaler au Référentiel | Référentiel |
-| Référents d'une formation | À ajouter au contrat d'API, accessible à un alternant de cette formation (pour les notifications) | Portail |
 | Durée de conservation des preuves et de l'historique | Fixée par l'école (RGPD) | Responsable |
 
 ### Données à demander au Portail
@@ -369,11 +368,11 @@ Voici les données dont le Passeport a besoin et que le Portail doit lui fournir
 | --- | --- | --- |
 | Jeton de connexion | sub (UUID de l'utilisateur), email, roles (liste) | Savoir qui est connecté et quels écrans lui montrer |
 | Utilisateur | id, lastName, firstName, email, active, programCode (M2I ou MAALSI), cohort | Afficher les noms, retrouver la formation d'un alternant |
-| Tuteur et alternants | Alternants d'un tuteur (GET /api/v1/users/{tutorId}/apprentices) ; alternants d'une formation et tuteur d'un alternant (prévus) ; référents d'une formation (à ajouter) | Filtrer les preuves à valider et les passeports visibles ; prévenir le tuteur et les référents d'un nouveau dépôt |
+| Tuteur et alternants | Alternants d'un tuteur (GET /api/v1/users/{tutorId}/apprentices) ; alternants d'une formation et tuteur d'un alternant (prévus) ; référents d'une formation (GET /api/v1/programs/{programCode}/referents, prévu) | Filtrer les preuves à valider et les passeports visibles ; prévenir le tuteur et les référents d'un nouveau dépôt |
 | Projet | id, title, problem, objectives, programCode, status, startDate, endDate ; confidential plus tard (facultatif) | Tableau de bord, détail du projet |
 | Participation | Membres d'un projet et leur rôle | Savoir sur quels projets un alternant peut déposer |
 | Compétences ciblées | skillRefId (code de la compétence, par exemple SPRING\_BOOT) et proofDetails, pour chaque projet | Proposer les bonnes compétences au dépôt et afficher la preuve attendue |
-| Livrable | id, project\_id, title, url, status, validated\_at | Revendiquer un livrable validé comme preuve |
+| Livrable | id, projectId, title, url, status, validatedAt, versionNumber, contributors | Revendiquer un livrable validé comme preuve |
 | Contributeurs d'un livrable | Membres actifs du projet au moment du dépôt (pas de liste à part) | Proposer le livrable aux bons alternants |
 | Statuts de livrable | Déposé, Validé, Refusé | Ne proposer que les livrables validés |
 
