@@ -1,0 +1,99 @@
+### Requêtes prêtes à l'emploi pour easy-api
+### Extension REST Client (VS Code) ou client HTTP d'IntelliJ : cliquez sur « Send Request » au-dessus d'une requête.
+### Remplacez @api par http://localhost:8080 pour la version locale.
+
+@api = https://easy-api-319m.onrender.com
+
+### Réveiller l'API (jusqu'à 60 s après 15 min d'inactivité)
+GET {{api}}/actuator/health
+
+### ---------- Listes de référence
+
+### Échelle de maîtrise 1 à 4
+GET {{api}}/api/levels
+
+### Types de compétence
+GET {{api}}/api/skill-types
+
+### Statuts de compétence
+GET {{api}}/api/skill-statuses
+
+### ---------- Catégories
+
+### Arbre des catégories
+GET {{api}}/api/categories
+
+### Une catégorie
+GET {{api}}/api/categories/1
+
+### ---------- Recherche de compétences
+
+### Compétences actives, triées par nom
+GET {{api}}/api/skills?status=ACTIVE&size=100&sort=name,asc
+
+### Par type
+GET {{api}}/api/skills?type=LANGUAGE
+
+### Par catégorie (sous-catégories incluses) et par tag
+GET {{api}}/api/skills?categoryId=1&tag=devops
+
+### Recherche texte (nom, code, synonymes)
+GET {{api}}/api/skills?q=spring
+
+### Lire par code (méthode recommandée)
+GET {{api}}/api/skills/code/SPRING_BOOT
+
+### Lire par identifiant
+GET {{api}}/api/skills/20
+
+### ---------- Administration du référentiel (écriture)
+
+### Créer une compétence (en brouillon)
+# @name created
+POST {{api}}/api/skills
+Content-Type: application/json
+
+{
+  "code": "TERRAFORM",
+  "name": "Terraform",
+  "description": "Infrastructure as code.",
+  "type": "TOOL",
+  "categoryId": 6,
+  "aliases": ["TF"],
+  "tags": ["devops", "cloud"],
+  "levelDescriptions": [
+    { "level": 3, "description": "Écrit et maintient seul des modules réutilisables." }
+  ]
+}
+
+### Modifier (remplacement complet, même code)
+PUT {{api}}/api/skills/{{created.response.body.id}}
+Content-Type: application/json
+
+{
+  "code": "TERRAFORM",
+  "name": "Terraform (IaC)",
+  "type": "TOOL",
+  "categoryId": 6,
+  "tags": ["devops"]
+}
+
+### Supprimer le brouillon (impossible une fois publié)
+DELETE {{api}}/api/skills/{{created.response.body.id}}
+
+### Publier
+POST {{api}}/api/skills/{{created.response.body.id}}/activate
+
+### Déprécier (définitif)
+POST {{api}}/api/skills/{{created.response.body.id}}/deprecate
+
+### Créer une catégorie
+POST {{api}}/api/categories
+Content-Type: application/json
+
+{
+  "code": "SECURITE",
+  "name": "Sécurité",
+  "description": "Sécurité applicative et des systèmes.",
+  "parentId": 1
+}

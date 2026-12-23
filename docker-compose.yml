@@ -3,6 +3,7 @@
 #
 #   docker compose up --build        # tout construire et lancer (http://localhost:4201)
 #   docker compose up -d --wait db   # la base seule, pour développer avec pnpm start / mvn spring-boot:run
+#   docker compose up -d --wait referentiel-mock   # le mock du Référentiel seul (http://localhost:4012)
 #   docker compose down              # tout arrêter (les données sont gardées dans le volume)
 #   docker compose down -v           # tout arrêter et effacer les données
 
@@ -25,6 +26,25 @@ services:
       timeout: 3s
       retries: 10
 
+  # Mock de l'API du Référentiel (easy-api), servi par Prism à partir de docs/contracts/referentiel/mock.yaml
+  referentiel-mock:
+    image: stoplight/prism:5.15.10
+    container_name: passeport-referentiel-mock
+    # -m false : Prism démarre avec un seul processus au lieu de deux.
+    # Sans cette option, Prism 5.15.10 plante au démarrage (bug de l'image : erreur isPrimary).
+    command: mock -m false -h 0.0.0.0 /mock/mock.yaml
+    volumes:
+      # Lecture seule ; mock.yaml lit ses schémas dans openapi.json, du même dossier
+      - ./docs/contracts/referentiel:/mock:ro
+    ports:
+      - "${REFERENTIEL_MOCK_PORT:-4012}:4010"
+    healthcheck:
+      # 127.0.0.1 et pas localhost : dans l'image, localhost désigne l'IPv6 (::1), où Prism n'écoute pas
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4010/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build: ./backend
     image: passeport-backend
@@ -35,10 +55,14 @@ services:
       DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-passeport}
       DB_USERNAME: ${DB_USERNAME:-passeport}
       DB_PASSWORD: ${DB_PASSWORD:-passeport}
+      # Dans le réseau Docker, le mock s'appelle "referentiel-mock" et écoute sur 4010
+      REFERENTIEL_URL: http://referentiel-mock:4010
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:
       db:
+        condition: service_healthy
+      referentiel-mock:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/api/v1/status"]

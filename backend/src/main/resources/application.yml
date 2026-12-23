@@ -43,3 +43,10 @@ server:
 passeport:
   # Version du pom.xml, renseignée par Maven au build
   version: '@project.version@'
+
+  # API du Référentiel (easy-api), appelée uniquement par le back-end.
+  # La vraie API s'endort après 15 minutes sans appel et met 30 à 60 s à se réveiller :
+  # délai de 60 s par défaut. Le profil dev pointe vers le mock (service referentiel-mock).
+  referentiel:
+    base-url: ${REFERENTIEL_URL}
+    timeout: ${REFERENTIEL_TIMEOUT:60s}
