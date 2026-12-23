@@ -10,7 +10,7 @@ Le Passeport Digital est le troisième produit du programme B-School Factory : i
 | Référentiel Compétences | Dictionnaire commun des compétences | Groupe Référentiel |
 | Passeport Digital | Portfolio des compétences prouvées de chaque alternant | Notre groupe |
 
-Le projet est réalisé par des alternants de Master 2 : M2i (Lead Dev) et MAALSI (DevOps). La responsable du programme est Nabila.
+Le projet est réalisé par des alternants de Master 2 M2i (Lead Dev) ; l'application sert aux alternants des deux formations, M2i (Lead Dev) et MAALSI (DevOps).
 
 **Objectifs**
 
@@ -98,10 +98,10 @@ Une compétence a deux niveaux, ciblée ou acquise, et une seule preuve validée
 **Notifications**
 
 - Les e-mails partent au moment de l'action, jamais en différé.
-- Quand l'alternant dépose une preuve, le Passeport prévient son tuteur et les référents de sa formation ; la responsable pédagogique voit la preuve dans sa file, sans e-mail.
+- Quand l'alternant dépose une preuve, le Passeport prévient son tuteur, les référents de sa formation et la responsable pédagogique, selon leurs préférences ; la responsable voit de toute façon la preuve dans sa file.
 - Quand un validateur prend une décision, le Passeport prévient l'alternant (preuve validée, complément demandé ou refus, avec le motif).
 - Chaque e-mail est d'abord enregistré dans la base ; s'il n'a pas pu partir, il est renvoyé plus tard, sans rappeler l'API du Portail.
-- Chaque utilisateur peut désactiver ces e-mails dans Paramètres.
+- Chaque utilisateur règle ses e-mails dans Paramètres. L'e-mail « nouvelle preuve à valider » est activé au départ pour les tuteurs et les référents, et désactivé au départ pour la responsable pédagogique, qui peut l'activer.
 
 **Statuts d'une compétence dans une preuve**
 
@@ -309,11 +309,11 @@ Le Passeport attend des données du Portail et du Référentiel ; il développe 
 | Portail | Connexion commune OIDC : jeton avec sub, email et roles |
 | Portail | Utilisateurs : id, nom, prénom, e-mail, actif, formation (code M2I ou MAALSI) |
 | Portail | Lien tuteur → alternants (GET /api/v1/users/{tutorId}/apprentices) |
-| Portail | Alternants d'une formation et tuteur d'un alternant (prévus au contrat), avec le profil : identifiant, nom, prénom, e-mail, et pour un alternant sa formation et sa promotion ; référents d'une formation, accessibles à un alternant de cette formation (demandé) |
+| Portail | Alternants d'une formation et tuteur d'un alternant (prévus au contrat), avec le profil : identifiant, nom, prénom, e-mail, et pour un alternant sa formation et sa promotion ; référents et responsable pédagogique d'une formation, avec leurs rôles, accessibles à un alternant de cette formation (GET /api/v1/programs/{programCode}/referents, prévu au contrat) |
 | Portail | Projets : id, titre, besoin (problem), objectifs (objectives), formation, statut, dates de début et de fin réelles (startDate, endDate, facultatives) ; champ confidentiel plus tard |
 | Portail | Participants de chaque projet et leur rôle |
 | Portail | Compétences ciblées par projet (skillRefId, le code de la compétence) et précision sur la preuve attendue (proofDetails) |
-| Portail | Livrables : id, titre, projet, lien, statut, date de validation ; contributeurs = membres actifs du projet ; jamais supprimés |
+| Portail | Livrables validés : id, projectId, title, url, status, validatedAt, versionNumber, contributors (membres actifs à la date de dépôt) ; jamais supprimés |
 | Référentiel | Compétences : code, nom, type, catégorie, statut ; une compétence DEPRECATED reste lisible par son code ; spécification OpenAPI publiée par l'API elle-même |
 
 **Décisions communes aux trois groupes** : une base par application ; échanges uniquement par API, selon des contrats publiés dans le dépôt bsf-contracts (UUID v4, dates ISO 8601 en UTC, versions /v1/) ; connexion commune OIDC gérée par le Portail ; utilisateurs, formations et liens tuteur-alternant gérés par le Portail ; identifiants créés par le propriétaire de chaque donnée ; formations identifiées par leur code ; un port par produit en développement (Portail 4200, Passeport 4201, Référentiel 4202) ; back-end Java Spring Boot et front Angular ; chaque produit garde sa charte graphique.
