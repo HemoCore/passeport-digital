@@ -1,4 +1,4 @@
-# Passeport Digital – Cahier des charges et cadrage 
+# Passeport Digital – Cahier des charges et cadrage
 
 ## 1. Contexte et objectifs
 
@@ -71,6 +71,8 @@ Une compétence a deux niveaux, ciblée ou acquise, et une seule preuve validée
 **Compétences**
 
 - Les compétences ciblées viennent uniquement des projets (Portail) ; leur liste vient du Référentiel. Pour chaque compétence ciblée, le Portail peut préciser la preuve attendue (proofDetails), affichée dans le formulaire de dépôt.
+- Un alternant ne voit que les projets dont il est ou a été membre : un projet CADRE, qui n'a pas encore d'équipe, n'apparaît donc jamais, sans filtre côté Passeport. Selon le statut du projet dans le Portail : EQUIPE\_AFFECTEE s'affiche « À venir » avec ses compétences ciblées, sans dépôt possible ; EN\_COURS permet le dépôt ; TERMINE et CAPITALISE restent affichés avec leur période et acceptent encore un dépôt ou un complément ; ABANDONNE s'affiche sans dépôt possible, les compétences déjà acquises restant dans le passeport.
+- Sous le titre d'un projet, le Passeport affiche ses objectifs (objectives). La période s'affiche « Depuis … » tant que le projet est en cours, puis « début – fin » une fois clos.
 - Un projet appartient à une seule promo ; seule la liste des compétences change entre M2i et MAALSI.
 - Statut d'une compétence pour un alternant : ciblée → travaillée (une preuve est en attente) → acquise (une preuve est validée). Après un refus, elle redevient ciblée.
 - Une compétence retirée du Référentiel (statut DEPRECATED) n'est jamais supprimée : elle reste visible dans les passeports où elle est déjà acquise, avec la mention « Compétence archivée ».
@@ -137,7 +139,19 @@ L'alternant dépose, le validateur décide, et la compétence devient acquise d�
 
 **Cycle d'une preuve**
 
-*Diagram: Une compétence n'est acquise qu'après validation (cycle d'une preuve · une décision par compétence)*
+*Une compétence n'est acquise qu'après validation (cycle d'une preuve · une décision par compétence)*
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING : dépôt de la preuve
+    PENDING --> VALIDATED : le validateur valide
+    PENDING --> CHANGES_REQUESTED : complément demandé (commentaire obligatoire)
+    PENDING --> REJECTED : refus (commentaire obligatoire)
+    CHANGES_REQUESTED --> PENDING : l'alternant complète
+    PENDING --> [*] : retrait, tant qu'aucune décision n'a été prise
+    VALIDATED --> [*] : la compétence devient acquise
+    REJECTED --> [*] : l'alternant peut redéposer
+```
 
 Seul le complément renvoie la preuve « En attente » ; après un refus, l'alternant peut déposer une nouvelle preuve.
 
@@ -198,7 +212,18 @@ Le backlog est suivi dans Jira, espace Passeport Digital Project ([ouvrir dans J
 
 L'application est développée et déployée sur nos propres postes, avec nos moyens de déploiement .
 
-*Diagram: L'application tourne sur nos postes, avec Docker (architecture du Passeport · déploiement sur nos postes)*
+*L'application tourne sur nos postes, avec Docker (architecture du Passeport · déploiement sur nos postes)*
+
+```mermaid
+flowchart LR
+    nav[Navigateur] --> front["Front Angular<br/>port 4201"]
+    front -->|"appels HTTP avec le jeton"| back["Back-end Spring Boot<br/>port 8080"]
+    back --> db[("PostgreSQL<br/>6 tables du Passeport")]
+    back -->|"jeton de l'utilisateur"| auth["bsf-auth<br/>connexion, profils, tuteurs, référents"]
+    back -->|"jeton de l'utilisateur"| portail["API du Portail<br/>projets, équipe, compétences ciblées, livrables"]
+    back --> ref["API du Référentiel<br/>compétences par code"]
+    nav -.->|"connexion OIDC (PKCE)"| auth
+```
 
 | Brique | Choix |
 | --- | --- |
@@ -285,7 +310,7 @@ Le Passeport attend des données du Portail et du Référentiel ; il développe 
 | Portail | Utilisateurs : id, nom, prénom, e-mail, actif, formation (code M2I ou MAALSI) |
 | Portail | Lien tuteur → alternants (GET /api/v1/users/{tutorId}/apprentices) |
 | Portail | Alternants d'une formation et tuteur d'un alternant (prévus au contrat), avec le profil : identifiant, nom, prénom, e-mail, et pour un alternant sa formation et sa promotion ; référents d'une formation, accessibles à un alternant de cette formation (demandé) |
-| Portail | Projets : id, titre, description, formation, statut (champ confidentiel plus tard) |
+| Portail | Projets : id, titre, besoin (problem), objectifs (objectives), formation, statut, dates de début et de fin réelles (startDate, endDate, facultatives) ; champ confidentiel plus tard |
 | Portail | Participants de chaque projet et leur rôle |
 | Portail | Compétences ciblées par projet (skillRefId, le code de la compétence) et précision sur la preuve attendue (proofDetails) |
 | Portail | Livrables : id, titre, projet, lien, statut, date de validation ; contributeurs = membres actifs du projet ; jamais supprimés |
@@ -295,12 +320,10 @@ Le Passeport attend des données du Portail et du Référentiel ; il développe 
 
 ## 12. Points encore ouverts
 
-Cinq points restent à trancher ; aucun ne bloque le sprint 1.
+Trois points restent à trancher ; aucun ne bloque le sprint 1.
 
 | Point | Proposition | Avec qui |
 | --- | --- | --- |
-| Contrat d'API du Portail | En cours d'écriture dans bsf-contracts ; notre groupe relit la pull request | Portail |
-| Référents d'une formation | À ajouter au contrat d'API, accessible à un alternant de cette formation (pour les notifications) | Portail |
-| Projet confidentiel | Reporté à une version ultérieure ; champ confidential facultatif ajouté plus tard au contrat | Portail, responsable |
+| Projet confidentiel | Reporté à une version ultérieure ; champ confidential réservé dans le contrat du Portail, pas encore renvoyé (absent = false) | Portail, responsable |
 | Adresse de retour en production | À fixer quand l'hébergement sera connu | Portail |
 | Durée de conservation des passeports et de l'historique | Fixée par l'école (RGPD) | Responsable |
