@@ -1,4 +1,4 @@
-# Passeport Digital – Cahier des charges et cadrage 
+# Passeport Digital – Cahier des charges et cadrage (version finale)
 
 ## 1. Contexte et objectifs
 
@@ -71,6 +71,8 @@ Une compétence a deux niveaux, ciblée ou acquise, et une seule preuve validée
 **Compétences**
 
 - Les compétences ciblées viennent uniquement des projets (Portail) ; leur liste vient du Référentiel. Pour chaque compétence ciblée, le Portail peut préciser la preuve attendue (proofDetails), affichée dans le formulaire de dépôt.
+- Un alternant ne voit que les projets dont il est ou a été membre ; un projet CADRE, qui n'a pas encore d'équipe, n'apparaît donc jamais, sans filtre côté Passeport. Selon le statut du projet dans le Portail : EQUIPE\_AFFECTEE s'affiche « À venir » avec ses compétences ciblées, sans dépôt possible ; EN\_COURS permet le dépôt ; TERMINE et CAPITALISE restent affichés avec leur période et acceptent encore un dépôt ou un complément ; ABANDONNE s'affiche sans dépôt possible, les compétences déjà acquises restant dans le passeport.
+- Sous le titre d'un projet, le Passeport affiche ses objectifs (objectives). La période s'affiche « Depuis … » tant que le projet est en cours, puis « début – fin » une fois clos.
 - Un projet appartient à une seule promo ; seule la liste des compétences change entre M2i et MAALSI.
 - Statut d'une compétence pour un alternant : ciblée → travaillée (une preuve est en attente) → acquise (une preuve est validée). Après un refus, elle redevient ciblée.
 - Une compétence retirée du Référentiel (statut DEPRECATED) n'est jamais supprimée : elle reste visible dans les passeports où elle est déjà acquise, avec la mention « Compétence archivée ».
@@ -139,6 +141,15 @@ L'alternant dépose, le validateur décide, et la compétence devient acquise d�
 
 *Diagram: Une compétence n'est acquise qu'après validation (cycle d'une preuve · une décision par compétence)*
 
+Preuve déposée\
+En attente\
+Décision du validateur\
+Validée : acquise\
+Refusée, avec motif\
+Complément demandé\
+compétence « travaillée »\
+l'alternant complète sa preuve
+
 Seul le complément renvoie la preuve « En attente » ; après un refus, l'alternant peut déposer une nouvelle preuve.
 
 ## 6. Écrans et règles d'affichage
@@ -200,6 +211,15 @@ L'application est développée et déployée sur nos propres postes, avec nos mo
 
 *Diagram: L'application tourne sur nos postes, avec Docker (architecture du Passeport · déploiement sur nos postes)*
 
+Postes de l'équipe · conteneurs Docker · données fictives\
+Interface web · Angular\
+Back-end Passeport · Java Spring Boot\
+Base de données · PostgreSQL\
+Connexion commune · groupe Portail\
+API Portail · projets, équipes, livrables\
+API Référentiel · compétences\
+mocks tant qu'elles ne sont pas prêtes
+
 | Brique | Choix |
 | --- | --- |
 | Interface web | Angular |
@@ -228,7 +248,7 @@ L'application est développée et déployée sur nos propres postes, avec nos mo
 - Flux authorization code avec PKCE, client public passeport-dev, sans secret ; /oauth2/authorize s'ouvre par une navigation du navigateur, jamais par un appel AJAX.
 - Le jeton d'accès dure 5 minutes, sans jeton de renouvellement : à l'expiration ou sur une erreur 401, le Passeport relance la connexion en gardant la saisie en cours ; tant que la session de bsf-auth est ouverte, aucun mot de passe n'est redemandé.
 - La déconnexion n'est pas encore dans le contrat de bsf-auth : elle viendra avec sa décision sur la durée des jetons (ADR-003).
-- Référence : contrat de bsf-auth dans le dépôt bsf-contracts : https://github.com/AsKing07/bsf-contracts/tree/main/auth
+- Référence : contrat de bsf-auth dans le dépôt bsf-contracts (dossier auth).
 - En développement, un générateur de jetons de test peut remplacer la connexion ; il est désactivé en production.
 
 **API du Référentiel**
@@ -262,7 +282,7 @@ La charte est créée par notre groupe  ; elle est appliquée dans les maquettes
 | Couleur principale | Vert sapin #063B3B : boutons, titres, menu actif |
 | Couleur d'accent | Vert émeraude doux #2E9E5B : barres de progression et petits détails, jamais sous du texte blanc ; le bouton « Valider » choisi utilise un vert plus foncé, #1F7A47, pour que son texte blanc reste lisible. Le logo garde ses verts d'origine |
 | Couleur secondaire | Ocre #B4581A (texte en #9A4A14) sur fond #FCEFE3 : éléments « à faire » et compléments demandés |
-| Fonds et bordures | Fond de page #F2F7F5, cartes blanches, bordures #E3E8E6 |
+| Fonds et bordures | Fond de page #F3F6F4, cartes blanches, bordures #E3E8E6 |
 | Typographie | Inter ; texte 16 px, libellés 14 px minimum, titres de page 32 px, titres de section 22 px |
 
 **Badges de statut** (fond clair, texte foncé, icône)
@@ -285,7 +305,7 @@ Le Passeport attend des données du Portail et du Référentiel ; il développe 
 | Portail | Utilisateurs : id, nom, prénom, e-mail, actif, formation (code M2I ou MAALSI) |
 | Portail | Lien tuteur → alternants (GET /api/v1/users/{tutorId}/apprentices) |
 | Portail | Alternants d'une formation et tuteur d'un alternant (prévus au contrat), avec le profil : identifiant, nom, prénom, e-mail, et pour un alternant sa formation et sa promotion ; référents d'une formation, accessibles à un alternant de cette formation (demandé) |
-| Portail | Projets : id, titre, description, formation, statut (champ confidentiel plus tard) |
+| Portail | Projets : id, titre, besoin (problem), objectifs (objectives), formation, statut, dates de début et de fin réelles (startDate, endDate, facultatives) ; champ confidentiel plus tard |
 | Portail | Participants de chaque projet et leur rôle |
 | Portail | Compétences ciblées par projet (skillRefId, le code de la compétence) et précision sur la preuve attendue (proofDetails) |
 | Portail | Livrables : id, titre, projet, lien, statut, date de validation ; contributeurs = membres actifs du projet ; jamais supprimés |
@@ -295,12 +315,10 @@ Le Passeport attend des données du Portail et du Référentiel ; il développe 
 
 ## 12. Points encore ouverts
 
-Cinq points restent à trancher ; aucun ne bloque le sprint 1.
+Trois points restent à trancher ; aucun ne bloque le sprint 1.
 
 | Point | Proposition | Avec qui |
 | --- | --- | --- |
-| Contrat d'API du Portail | En cours d'écriture dans bsf-contracts ; notre groupe relit la pull request | Portail |
-| Référents d'une formation | À ajouter au contrat d'API, accessible à un alternant de cette formation (pour les notifications) | Portail |
-| Projet confidentiel | Reporté à une version ultérieure ; champ confidential facultatif ajouté plus tard au contrat | Portail, responsable |
+| Projet confidentiel | Reporté à une version ultérieure ; champ confidential réservé dans le contrat du Portail, pas encore renvoyé (absent = false) | Portail, responsable |
 | Adresse de retour en production | À fixer quand l'hébergement sera connu | Portail |
 | Durée de conservation des passeports et de l'historique | Fixée par l'école (RGPD) | Responsable |
