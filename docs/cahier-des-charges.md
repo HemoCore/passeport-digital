@@ -1,4 +1,4 @@
-# Passeport Digital – Cahier des charges et cadrage (version finale)
+# Passeport Digital – Cahier des charges et cadrage
 
 ## 1. Contexte et objectifs
 
@@ -71,7 +71,7 @@ Une compétence a deux niveaux, ciblée ou acquise, et une seule preuve validée
 **Compétences**
 
 - Les compétences ciblées viennent uniquement des projets (Portail) ; leur liste vient du Référentiel. Pour chaque compétence ciblée, le Portail peut préciser la preuve attendue (proofDetails), affichée dans le formulaire de dépôt.
-- Un alternant ne voit que les projets dont il est ou a été membre ; un projet CADRE, qui n'a pas encore d'équipe, n'apparaît donc jamais, sans filtre côté Passeport. Selon le statut du projet dans le Portail : EQUIPE\_AFFECTEE s'affiche « À venir » avec ses compétences ciblées, sans dépôt possible ; EN\_COURS permet le dépôt ; TERMINE et CAPITALISE restent affichés avec leur période et acceptent encore un dépôt ou un complément ; ABANDONNE s'affiche sans dépôt possible, les compétences déjà acquises restant dans le passeport.
+- Un alternant ne voit que les projets dont il est ou a été membre : un projet CADRE, qui n'a pas encore d'équipe, n'apparaît donc jamais, sans filtre côté Passeport. Selon le statut du projet dans le Portail : EQUIPE\_AFFECTEE s'affiche « À venir » avec ses compétences ciblées, sans dépôt possible ; EN\_COURS permet le dépôt ; TERMINE et CAPITALISE restent affichés avec leur période et acceptent encore un dépôt ou un complément ; ABANDONNE s'affiche sans dépôt possible, les compétences déjà acquises restant dans le passeport.
 - Sous le titre d'un projet, le Passeport affiche ses objectifs (objectives). La période s'affiche « Depuis … » tant que le projet est en cours, puis « début – fin » une fois clos.
 - Un projet appartient à une seule promo ; seule la liste des compétences change entre M2i et MAALSI.
 - Statut d'une compétence pour un alternant : ciblée → travaillée (une preuve est en attente) → acquise (une preuve est validée). Après un refus, elle redevient ciblée.
@@ -139,16 +139,19 @@ L'alternant dépose, le validateur décide, et la compétence devient acquise d�
 
 **Cycle d'une preuve**
 
-*Diagram: Une compétence n'est acquise qu'après validation (cycle d'une preuve · une décision par compétence)*
+*Une compétence n'est acquise qu'après validation (cycle d'une preuve · une décision par compétence)*
 
-Preuve déposée\
-En attente\
-Décision du validateur\
-Validée : acquise\
-Refusée, avec motif\
-Complément demandé\
-compétence « travaillée »\
-l'alternant complète sa preuve
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING : dépôt de la preuve
+    PENDING --> VALIDATED : le validateur valide
+    PENDING --> CHANGES_REQUESTED : complément demandé (commentaire obligatoire)
+    PENDING --> REJECTED : refus (commentaire obligatoire)
+    CHANGES_REQUESTED --> PENDING : l'alternant complète
+    PENDING --> [*] : retrait, tant qu'aucune décision n'a été prise
+    VALIDATED --> [*] : la compétence devient acquise
+    REJECTED --> [*] : l'alternant peut redéposer
+```
 
 Seul le complément renvoie la preuve « En attente » ; après un refus, l'alternant peut déposer une nouvelle preuve.
 
@@ -209,16 +212,18 @@ Le backlog est suivi dans Jira, espace Passeport Digital Project ([ouvrir dans J
 
 L'application est développée et déployée sur nos propres postes, avec nos moyens de déploiement .
 
-*Diagram: L'application tourne sur nos postes, avec Docker (architecture du Passeport · déploiement sur nos postes)*
+*L'application tourne sur nos postes, avec Docker (architecture du Passeport · déploiement sur nos postes)*
 
-Postes de l'équipe · conteneurs Docker · données fictives\
-Interface web · Angular\
-Back-end Passeport · Java Spring Boot\
-Base de données · PostgreSQL\
-Connexion commune · groupe Portail\
-API Portail · projets, équipes, livrables\
-API Référentiel · compétences\
-mocks tant qu'elles ne sont pas prêtes
+```mermaid
+flowchart LR
+    nav[Navigateur] --> front["Front Angular<br/>port 4201"]
+    front -->|"appels HTTP avec le jeton"| back["Back-end Spring Boot<br/>port 8080"]
+    back --> db[("PostgreSQL<br/>6 tables du Passeport")]
+    back -->|"jeton de l'utilisateur"| auth["bsf-auth<br/>connexion, profils, tuteurs, référents"]
+    back -->|"jeton de l'utilisateur"| portail["API du Portail<br/>projets, équipe, compétences ciblées, livrables"]
+    back --> ref["API du Référentiel<br/>compétences par code"]
+    nav -.->|"connexion OIDC (PKCE)"| auth
+```
 
 | Brique | Choix |
 | --- | --- |
@@ -248,7 +253,7 @@ mocks tant qu'elles ne sont pas prêtes
 - Flux authorization code avec PKCE, client public passeport-dev, sans secret ; /oauth2/authorize s'ouvre par une navigation du navigateur, jamais par un appel AJAX.
 - Le jeton d'accès dure 5 minutes, sans jeton de renouvellement : à l'expiration ou sur une erreur 401, le Passeport relance la connexion en gardant la saisie en cours ; tant que la session de bsf-auth est ouverte, aucun mot de passe n'est redemandé.
 - La déconnexion n'est pas encore dans le contrat de bsf-auth : elle viendra avec sa décision sur la durée des jetons (ADR-003).
-- Référence : contrat de bsf-auth dans le dépôt bsf-contracts (dossier auth).
+- Référence : contrat de bsf-auth dans le dépôt bsf-contracts : https://github.com/AsKing07/bsf-contracts/tree/main/auth
 - En développement, un générateur de jetons de test peut remplacer la connexion ; il est désactivé en production.
 
 **API du Référentiel**
@@ -282,7 +287,7 @@ La charte est créée par notre groupe  ; elle est appliquée dans les maquettes
 | Couleur principale | Vert sapin #063B3B : boutons, titres, menu actif |
 | Couleur d'accent | Vert émeraude doux #2E9E5B : barres de progression et petits détails, jamais sous du texte blanc ; le bouton « Valider » choisi utilise un vert plus foncé, #1F7A47, pour que son texte blanc reste lisible. Le logo garde ses verts d'origine |
 | Couleur secondaire | Ocre #B4581A (texte en #9A4A14) sur fond #FCEFE3 : éléments « à faire » et compléments demandés |
-| Fonds et bordures | Fond de page #F3F6F4, cartes blanches, bordures #E3E8E6 |
+| Fonds et bordures | Fond de page #F2F7F5, cartes blanches, bordures #E3E8E6 |
 | Typographie | Inter ; texte 16 px, libellés 14 px minimum, titres de page 32 px, titres de section 22 px |
 
 **Badges de statut** (fond clair, texte foncé, icône)
