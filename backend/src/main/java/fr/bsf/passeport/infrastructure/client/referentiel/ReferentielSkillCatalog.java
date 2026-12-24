@@ -27,7 +27,7 @@ public class ReferentielSkillCatalog implements SkillCatalog {
 
     private static final Logger log = LoggerFactory.getLogger(ReferentielSkillCatalog.class);
 
-    // Maximum accepted by the API; the Référentiel has fewer than 100 skills, so one request in practice
+    // Maximum accepted by the API, to make as few requests as possible
     static final int PAGE_SIZE = 100;
 
     // Safety limit, so that a wrong page count from the API never makes an endless loop
