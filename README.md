@@ -171,7 +171,8 @@ Réponse attendue : `{"status":"UP","application":"passeport","version":"0.1.0-S
 | Lancer avec le profil prod | `SPRING_PROFILES_ACTIVE=prod mvn spring-boot:run` |
 | Changer de port | `SERVER_PORT=8081 mvn spring-boot:run` |
 | Compiler | `mvn compile` |
-| Lancer les tests | `mvn test` |
+| Lancer les tests unitaires (`…Test`) | `mvn test` |
+| Lancer tous les tests, intégration comprise (`…IT`, Docker nécessaire) | `mvn verify` |
 
 ### Front-end seul (sans Docker)
 

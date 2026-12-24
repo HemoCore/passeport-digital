@@ -16,9 +16,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// Skipped rather than failed without Docker, so that mvn test still works on a machine without it
+// Skipped rather than failed without Docker, so that mvn verify still works on a machine without it
 @Testcontainers(disabledWithoutDocker = true)
-class ReferentielSkillCatalogPrismTest {
+class ReferentielSkillCatalogPrismIT {
 
     // Same image and options as the referentiel-mock service of docker-compose.yml (-m false: Prism 5.15 bug)
     @Container
