@@ -22,9 +22,13 @@ services:
       - passeport-db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
+      # Toutes les 2 s pendant le démarrage (start_period), puis toutes les 30 s pour alléger les journaux.
+      # Le service est déclaré prêt dès le premier contrôle réussi, sans attendre la fin de start_period.
+      interval: 30s
+      start_interval: 2s
+      start_period: 30s
       timeout: 3s
-      retries: 10
+      retries: 3
 
   # Mock de l'API du Référentiel (easy-api), servi par Prism à partir de docs/contracts/referentiel/mock.yaml
   referentiel-mock:
@@ -41,9 +45,11 @@ services:
     healthcheck:
       # 127.0.0.1 et pas localhost : dans l'image, localhost désigne l'IPv6 (::1), où Prism n'écoute pas
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4010/actuator/health"]
-      interval: 5s
+      interval: 30s
+      start_interval: 2s
+      start_period: 30s
       timeout: 3s
-      retries: 10
+      retries: 3
 
   backend:
     build: ./backend
@@ -67,10 +73,12 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/api/v1/status"]
-      interval: 5s
+      interval: 30s
+      start_interval: 2s
+      # Plus long : Spring Boot démarre en 6 à 10 s, davantage sur un poste lent ou au premier lancement
+      start_period: 60s
       timeout: 3s
-      start_period: 30s
-      retries: 10
+      retries: 3
 
   frontend:
     build: ./frontend
