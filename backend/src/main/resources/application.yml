@@ -50,3 +50,5 @@ passeport:
   referentiel:
     base-url: ${REFERENTIEL_URL}
     timeout: ${REFERENTIEL_TIMEOUT:60s}
+    # Durée du cache des compétences, entre 5 et 15 minutes (sinon l'application refuse de démarrer)
+    cache-ttl: ${REFERENTIEL_CACHE_TTL:10m}

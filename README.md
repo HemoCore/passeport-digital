@@ -117,6 +117,7 @@ docker compose up -d --wait db
 | `REFERENTIEL_MOCK_PORT` | Port du mock du Référentiel sur le poste | `4012` |
 | `REFERENTIEL_URL` | Adresse de l'API du Référentiel (recette et prod, obligatoire) | le mock (`http://localhost:4012`) en `dev` |
 | `REFERENTIEL_TIMEOUT` | Délai d'attente des appels au Référentiel | `5s` en `dev`, `60s` sinon (réveil de l'hébergement) |
+| `REFERENTIEL_CACHE_TTL` | Durée du cache des compétences, entre 5 et 15 minutes (sinon l'API refuse de démarrer) | `10m` |
 
 Si le port 5432 est déjà pris par une autre base, mettre `DB_PORT=5433` dans `.env` **et** lancer le back-end avec la même valeur (`DB_PORT=5433 mvn spring-boot:run`) : Spring ne lit pas le fichier `.env`.
 
@@ -145,6 +146,14 @@ Le mock est décrit dans `docs/contracts/referentiel/mock.yaml`, à partir de la
 | Mettre à jour la spécification du Référentiel | `curl -o docs/contracts/referentiel/openapi.json https://easy-api-319m.onrender.com/v3/api-docs` (jusqu'à 60 s si l'API dort) |
 
 La documentation du Référentiel (guide d'intégration, référence de l'API, modèle de données, requêtes prêtes à l'emploi) est dans `docs/contracts/referentiel/`.
+
+**Cache** : le back-end garde tout le référentiel en mémoire (10 minutes par défaut, `REFERENTIEL_CACHE_TTL`) et le charge en arrière-plan dès son démarrage. Une fois le cache rempli, l'utilisateur n'attend jamais l'API : un cache périmé est servi tout de suite pendant son rechargement, et il reste servi si l'API est en panne.
+
+**Avant une démo avec la vraie API** : l'API du Référentiel s'endort après 15 minutes sans appel et met 30 à 60 secondes à se réveiller. La réveiller une minute avant, puis vérifier qu'elle répond `{"status":"UP"}` :
+
+```bash
+curl https://easy-api-319m.onrender.com/actuator/health
+```
 
 ### Back-end seul (sans Docker)
 

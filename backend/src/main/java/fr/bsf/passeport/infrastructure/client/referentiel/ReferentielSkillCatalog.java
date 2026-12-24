@@ -6,8 +6,6 @@ import fr.bsf.passeport.domain.port.SkillCatalog;
 import fr.bsf.passeport.domain.port.SkillCatalogUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
@@ -22,7 +20,6 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /** Errors are read by HTTP status only, never by their text (RFC 9457 format, messages in English that may change). */
-@Component
 public class ReferentielSkillCatalog implements SkillCatalog {
 
     private static final Logger log = LoggerFactory.getLogger(ReferentielSkillCatalog.class);
@@ -39,7 +36,7 @@ public class ReferentielSkillCatalog implements SkillCatalog {
 
     private final RestClient restClient;
 
-    public ReferentielSkillCatalog(@Qualifier("referentielRestClient") RestClient restClient) {
+    public ReferentielSkillCatalog(RestClient restClient) {
         this.restClient = restClient;
     }
 

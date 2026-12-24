@@ -1,6 +1,8 @@
 package fr.bsf.passeport.infrastructure.client.referentiel;
 
 import jakarta.validation.constraints.NotNull;
+import org.hibernate.validator.constraints.time.DurationMax;
+import org.hibernate.validator.constraints.time.DurationMin;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -14,5 +16,6 @@ import java.time.Duration;
 @ConfigurationProperties("passeport.referentiel")
 public record ReferentielProperties(
         @NotNull URI baseUrl,
-        @NotNull Duration timeout) {
+        @NotNull Duration timeout,
+        @NotNull @DurationMin(minutes = 5) @DurationMax(minutes = 15) Duration cacheTtl) {
 }

@@ -57,6 +57,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-passeport}
       # Dans le réseau Docker, le mock s'appelle "referentiel-mock" et écoute sur 4010
       REFERENTIEL_URL: http://referentiel-mock:4010
+      REFERENTIEL_CACHE_TTL: ${REFERENTIEL_CACHE_TTL:-10m}
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:
