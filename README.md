@@ -55,21 +55,22 @@ cp .env.example .env      # une seule fois, puis adapter les valeurs si besoin
 docker compose up --build
 ```
 
-La première construction prend quelques minutes (téléchargement des images et des dépendances), les suivantes sont plus rapides. L'application est prête quand les trois conteneurs sont lancés.
+La première construction prend quelques minutes (téléchargement des images et des dépendances), les suivantes sont plus rapides. L'application est prête quand les quatre conteneurs sont lancés.
 
 | Service | Conteneur | Adresse |
 |---|---|---|
 | Interface (Angular servi par Nginx) | `passeport-frontend` | http://localhost:4201 |
 | API (Spring Boot, profil `dev`) | `passeport-backend` | http://localhost:8080 |
 | Base PostgreSQL 18 | `passeport-db` | localhost:5432 |
+| Mock de l'API du Référentiel (Prism) | `passeport-referentiel-mock` | http://localhost:4012 |
 
-Les services démarrent dans l'ordre : la base, puis l'API quand la base est prête, puis l'interface quand l'API répond. L'interface transmet les appels `/api/` à l'API : http://localhost:4201/api/v1/status répond comme http://localhost:8080/api/v1/status.
+Les services démarrent dans l'ordre : la base et le mock du Référentiel, puis l'API quand ils sont prêts, puis l'interface quand l'API répond. L'interface transmet les appels `/api/` à l'API : http://localhost:4201/api/v1/status répond comme http://localhost:8080/api/v1/status.
 
 | Besoin | Commande |
 |---|---|
 | Lancer en arrière-plan | `docker compose up -d --build --wait` |
 | Voir l'état des conteneurs | `docker compose ps` (état `healthy`) |
-| Suivre les journaux | `docker compose logs -f backend` (ou `frontend`, `db`) |
+| Suivre les journaux | `docker compose logs -f backend` (ou `frontend`, `db`, `referentiel-mock`) |
 | Prendre en compte une modification du code | `docker compose up -d --build --wait` |
 | Tout arrêter (données gardées) | `docker compose down` |
 | Repartir d'une base vide | `docker compose down -v`, puis `docker compose up -d --build --wait` |
@@ -84,6 +85,7 @@ Toute l'équipe utilise les mêmes versions, fixées dans les Dockerfile :
 | Node.js et pnpm | 22.23.3 et 10.28.0 | `frontend/Dockerfile`, `frontend/package.json` |
 | Nginx | 1.30 | `frontend/Dockerfile`, configuration dans `frontend/nginx/` |
 | PostgreSQL | 18 | `docker-compose.yml` |
+| Prism (mock du Référentiel) | 5.15.10 | `docker-compose.yml` |
 
 ### Base de données
 
@@ -112,6 +114,10 @@ docker compose up -d --wait db
 | `DB_URL` | Adresse JDBC complète (recette et prod, obligatoire) | construite à partir de `DB_PORT` et `DB_NAME` en `dev` |
 | `API_PORT` | Port de l'API sur le poste (`docker compose up`) | `8080` |
 | `FRONT_PORT` | Port de l'interface sur le poste (`docker compose up`) | `4201` |
+| `REFERENTIEL_MOCK_PORT` | Port du mock du Référentiel sur le poste | `4012` |
+| `REFERENTIEL_URL` | Adresse de l'API du Référentiel (recette et prod, obligatoire) | le mock (`http://localhost:4012`) en `dev` |
+| `REFERENTIEL_TIMEOUT` | Délai d'attente des appels au Référentiel | `5s` en `dev`, `60s` sinon (réveil de l'hébergement) |
+| `REFERENTIEL_CACHE_TTL` | Durée du cache des compétences, entre 5 et 15 minutes (sinon l'API refuse de démarrer) | `10m` |
 
 Si le port 5432 est déjà pris par une autre base, mettre `DB_PORT=5433` dans `.env` **et** lancer le back-end avec la même valeur (`DB_PORT=5433 mvn spring-boot:run`) : Spring ne lit pas le fichier `.env`.
 
@@ -121,9 +127,37 @@ En recette et en prod, `DB_URL`, `DB_USERNAME` et `DB_PASSWORD` sont obligatoire
 
 Pour changer le schéma, ajouter un nouveau script `V2__description.sql`, `V3__…` : ne jamais modifier une migration déjà fusionnée dans `develop`, car Flyway refuserait de démarrer sur les bases où elle a déjà été appliquée.
 
+### Mock de l'API du Référentiel
+
+En développement, le back-end lit les compétences dans un mock de l'API du Référentiel (easy-api), servi par Prism, au lieu de la vraie API qui s'endort après 15 minutes sans appel. Depuis la racine du dépôt :
+
+```bash
+docker compose up -d --wait referentiel-mock
+curl http://localhost:4012/api/skills/code/JAVA
+```
+
+Le mock est décrit dans `docs/contracts/referentiel/mock.yaml`, à partir de la spécification publiée par l'API (`openapi.json`). Il contient les 10 codes de démo communs (JAVA, SPRING_BOOT, ANGULAR, TYPESCRIPT, SQL, POSTGRESQL, DOCKER, GIT, SCRUM, TRAVAIL_EQUIPE) et JQUERY, en `DEPRECATED` pour tester « Compétence archivée » (elle n'existe que dans le mock). Un autre code renvoie 404.
+
+| Besoin | Commande |
+|---|---|
+| Lire tout le référentiel | `curl "http://localhost:4012/api/skills?size=100"` |
+| Lire une compétence | `curl http://localhost:4012/api/skills/code/SPRING_BOOT` (code en majuscules) |
+| Ajouter une compétence au mock | Dans `mock.yaml` : un bloc dans `x-skills`, une entrée dans la liste, une route `/api/skills/code/CODE` ; puis `docker compose restart referentiel-mock` |
+| Mettre à jour la spécification du Référentiel | `curl -o docs/contracts/referentiel/openapi.json https://easy-api-319m.onrender.com/v3/api-docs` (jusqu'à 60 s si l'API dort) |
+
+La documentation du Référentiel (guide d'intégration, référence de l'API, modèle de données, requêtes prêtes à l'emploi) est dans `docs/contracts/referentiel/`.
+
+**Cache** : le back-end garde tout le référentiel en mémoire (10 minutes par défaut, `REFERENTIEL_CACHE_TTL`) et le charge en arrière-plan dès son démarrage. Une fois le cache rempli, l'utilisateur n'attend jamais l'API : un cache périmé est servi tout de suite pendant son rechargement, et il reste servi si l'API est en panne.
+
+**Avant une démo avec la vraie API** : l'API du Référentiel s'endort après 15 minutes sans appel et met 30 à 60 secondes à se réveiller. La réveiller une minute avant, puis vérifier qu'elle répond `{"status":"UP"}` :
+
+```bash
+curl https://easy-api-319m.onrender.com/actuator/health
+```
+
 ### Back-end seul (sans Docker)
 
-Prérequis : la base est lancée (voir « Base de données »). Si l'application complète tourne dans Docker, libérer d'abord les ports 8080 et 4201 avec `docker compose stop backend frontend`. Depuis le dossier `backend/` :
+Prérequis : la base et le mock du Référentiel sont lancés (`docker compose up -d --wait db referentiel-mock`). Si l'application complète tourne dans Docker, libérer d'abord les ports 8080 et 4201 avec `docker compose stop backend frontend`. Depuis le dossier `backend/` :
 
 ```bash
 cd backend
@@ -146,7 +180,8 @@ Réponse attendue : `{"status":"UP","application":"passeport","version":"0.1.0-S
 | Lancer avec le profil prod | `SPRING_PROFILES_ACTIVE=prod mvn spring-boot:run` |
 | Changer de port | `SERVER_PORT=8081 mvn spring-boot:run` |
 | Compiler | `mvn compile` |
-| Lancer les tests | `mvn test` |
+| Lancer les tests unitaires (`…Test`) | `mvn test` |
+| Lancer tous les tests, intégration comprise (`…IT`, Docker nécessaire) | `mvn verify` |
 
 ### Front-end seul (sans Docker)
 
@@ -196,7 +231,7 @@ Toutes les erreurs ont la même forme, sans trace technique :
 | `main` | Versions stables, une par fin de sprint | Pull request depuis `develop`, méthode **Merge** |
 | `develop` | Intégration du travail en cours | Pull request depuis une branche de ticket, méthode **Squash** |
 | `feature/PDP-xx-sujet` | Un ticket Jira, créée depuis `develop` | — |
-| `fix/PDP-xx-sujet` | Correction d'un bogue | — |
+| `fix/PDP-xx-sujet` | Correction d'un bug | — |
 
 Exemple : `feature/PDP-73-submit-proof`.
 
@@ -207,7 +242,7 @@ En anglais, au format `type(PDP-xx): description`.
 | Type | Quand |
 |---|---|
 | `feat` | Nouvelle fonctionnalité |
-| `fix` | Correction de bogue |
+| `fix` | Correction de bug |
 | `refactor` | Réorganisation du code sans changement de comportement |
 | `docs` | Documentation |
 | `test` | Ajout ou modification de tests |

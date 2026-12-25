@@ -8,6 +8,12 @@ spring:
     username: ${DB_USERNAME:passeport}
     password: ${DB_PASSWORD:passeport}
 
+passeport:
+  # Mock du Référentiel lancé par docker compose (docs/contracts/referentiel/mock.yaml) : il répond tout de suite
+  referentiel:
+    base-url: ${REFERENTIEL_URL:http://localhost:${REFERENTIEL_MOCK_PORT:4012}}
+    timeout: ${REFERENTIEL_TIMEOUT:5s}
+
 logging:
   level:
     fr.bsf.passeport: DEBUG

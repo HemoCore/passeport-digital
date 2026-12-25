@@ -3,6 +3,7 @@
 #
 #   docker compose up --build        # tout construire et lancer (http://localhost:4201)
 #   docker compose up -d --wait db   # la base seule, pour développer avec pnpm start / mvn spring-boot:run
+#   docker compose up -d --wait referentiel-mock   # le mock du Référentiel seul (http://localhost:4012)
 #   docker compose down              # tout arrêter (les données sont gardées dans le volume)
 #   docker compose down -v           # tout arrêter et effacer les données
 
@@ -21,9 +22,34 @@ services:
       - passeport-db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
+      # Toutes les 2 s pendant le démarrage (start_period), puis toutes les 30 s pour alléger les journaux.
+      # Le service est déclaré prêt dès le premier contrôle réussi, sans attendre la fin de start_period.
+      interval: 30s
+      start_interval: 2s
+      start_period: 30s
       timeout: 3s
-      retries: 10
+      retries: 3
+
+  # Mock de l'API du Référentiel (easy-api), servi par Prism à partir de docs/contracts/referentiel/mock.yaml
+  referentiel-mock:
+    image: stoplight/prism:5.15.10
+    container_name: passeport-referentiel-mock
+    # -m false : Prism démarre avec un seul processus au lieu de deux.
+    # Sans cette option, Prism 5.15.10 plante au démarrage (bug de l'image : erreur isPrimary).
+    command: mock -m false -h 0.0.0.0 /mock/mock.yaml
+    volumes:
+      # Lecture seule ; mock.yaml lit ses schémas dans openapi.json, du même dossier
+      - ./docs/contracts/referentiel:/mock:ro
+    ports:
+      - "${REFERENTIEL_MOCK_PORT:-4012}:4010"
+    healthcheck:
+      # 127.0.0.1 et pas localhost : dans l'image, localhost désigne l'IPv6 (::1), où Prism n'écoute pas
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4010/actuator/health"]
+      interval: 30s
+      start_interval: 2s
+      start_period: 30s
+      timeout: 3s
+      retries: 3
 
   backend:
     build: ./backend
@@ -35,17 +61,24 @@ services:
       DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-passeport}
       DB_USERNAME: ${DB_USERNAME:-passeport}
       DB_PASSWORD: ${DB_PASSWORD:-passeport}
+      # Dans le réseau Docker, le mock s'appelle "referentiel-mock" et écoute sur 4010
+      REFERENTIEL_URL: http://referentiel-mock:4010
+      REFERENTIEL_CACHE_TTL: ${REFERENTIEL_CACHE_TTL:-10m}
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:
       db:
         condition: service_healthy
+      referentiel-mock:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/api/v1/status"]
-      interval: 5s
+      interval: 30s
+      start_interval: 2s
+      # Plus long : Spring Boot démarre en 6 à 10 s, davantage sur un poste lent ou au premier lancement
+      start_period: 60s
       timeout: 3s
-      start_period: 30s
-      retries: 10
+      retries: 3
 
   frontend:
     build: ./frontend

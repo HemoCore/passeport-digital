@@ -1,0 +1,323 @@
+# Mock de l'API du Référentiel (easy-api), servi par Prism (service referentiel-mock de docker-compose.yml).
+#
+# Basé sur la spécification publiée par l'API (openapi.json, récupérée sur /v3/api-docs) :
+# les schémas viennent de ce fichier, seuls les exemples sont propres au Passeport.
+# Contenu : les 10 codes de démo communs, plus JQUERY en DEPRECATED (n'existe que dans ce mock),
+# pour tester l'affichage « Compétence archivée ».
+#
+# Différences avec la vraie API :
+#   - seules les routes lues par le Passeport sont simulées (GET) ;
+#   - la liste renvoie toujours les 11 compétences, quels que soient les filtres ;
+#   - un code doit être demandé en majuscules (la vraie API accepte aussi les minuscules) ;
+#   - un code absent de ce fichier renvoie 404.
+# Ajouter une compétence : un bloc dans x-skills, une entrée dans la liste, une route /api/skills/code/CODE.
+
+openapi: 3.1.0
+info:
+  title: easy-api (mock du Passeport)
+  version: '1.0'
+
+# Échelle générique de 1 à 4 : renvoyée par l'API, ignorée par le Passeport
+x-levels: &generic-levels
+  - { level: 1, label: "Non maîtrisé", description: "Aucune pratique de la compétence." }
+  - { level: 2, label: "Notions", description: "Connaît les bases, a besoin d'accompagnement pour l'appliquer." }
+  - { level: 3, label: "Autonome", description: "Pratique régulière, autonome sur les situations courantes." }
+  - { level: 4, label: "Expert", description: "Maîtrise avancée, capable de former les autres et de faire des choix structurants." }
+
+# Les compétences du mock, écrites une fois (&nom) et réutilisées (*nom) dans la liste et les lectures par code.
+# Données reprises de la vraie API, sauf JQUERY.
+x-skills:
+  angular: &angular
+    id: 16
+    code: "ANGULAR"
+    name: "Angular"
+    description: "Framework d'applications web."
+    type: "HARD_SKILL"
+    status: "ACTIVE"
+    category: { id: 8, code: "DEV_FRONTEND", name: "Développement frontend" }
+    aliases: []
+    tags: ["framework", "frontend"]
+    levels: *generic-levels
+    createdAt: "2026-11-27T12:16:55.173565Z"
+    updatedAt: "2026-11-27T12:16:55.173565Z"
+  docker: &docker
+    id: 12
+    code: "DOCKER"
+    name: "Docker"
+    description: "Conteneurisation d'applications."
+    type: "TOOL"
+    status: "ACTIVE"
+    category: { id: 6, code: "DEVOPS", name: "DevOps et cloud" }
+    aliases: []
+    tags: ["conteneurs", "devops"]
+    levels: *generic-levels
+    createdAt: "2026-11-27T12:16:55.173565Z"
+    updatedAt: "2026-11-27T12:16:55.173565Z"
+  git: &git
+    id: 10
+    code: "GIT"
+    name: "Git"
+    description: "Gestion de versions du code source."
+    type: "TOOL"
+    status: "ACTIVE"
+    category: { id: 6, code: "DEVOPS", name: "DevOps et cloud" }
+    aliases: []
+    tags: ["outillage"]
+    levels: *generic-levels
+    createdAt: "2026-11-27T12:16:55.173565Z"
+    updatedAt: "2026-11-27T12:16:55.173565Z"
+  java: &java
+    id: 21
+    code: "JAVA"
+    name: "Java"
+    description: "Langage orienté objet pour applications serveur et d'entreprise."
+    type: "HARD_SKILL"
+    status: "ACTIVE"
+    category: { id: 9, code: "DEV_BACKEND", name: "Développement backend" }
+    aliases: ["Java SE"]
+    tags: ["backend", "langage"]
+    levels: *generic-levels
+    createdAt: "2026-11-27T12:16:55.173565Z"
+    updatedAt: "2026-11-27T12:16:55.173565Z"
+  jquery: &jquery
+    id: 99
+    code: "JQUERY"
+    name: "jQuery"
+    description: "Bibliothèque JavaScript de manipulation du DOM, remplacée par les frameworks modernes."
+    type: "HARD_SKILL"
+    status: "DEPRECATED"
+    category: { id: 8, code: "DEV_FRONTEND", name: "Développement frontend" }
+    aliases: []
+    tags: ["frontend", "javascript"]
+    levels: *generic-levels
+    createdAt: "2026-11-27T12:16:55.173565Z"
+    updatedAt: "2026-12-01T09:00:00Z"
+  postgresql: &postgresql
+    id: 13
+    code: "POSTGRESQL"
+    name: "PostgreSQL"
+    description: "Système de gestion de base de données relationnelle."
+    type: "TOOL"
+    status: "ACTIVE"
+    category: { id: 7, code: "DATA", name: "Données" }
+    aliases: ["PG", "Postgres"]
+    tags: ["base-de-donnees", "data"]
+    levels: *generic-levels
+    createdAt: "2026-11-27T12:16:55.173565Z"
+    updatedAt: "2026-11-27T12:16:55.173565Z"
+  scrum: &scrum
+    id: 2
+    code: "SCRUM"
+    name: "Scrum"
+    description: "Cadre de travail agile itératif."
+    type: "HARD_SKILL"
+    status: "ACTIVE"
+    category: { id: 2, code: "GESTION_PROJET", name: "Gestion de projet" }
+    aliases: ["Agile"]
+    tags: ["agile", "methodologie"]
+    levels: *generic-levels
+    createdAt: "2026-11-27T12:16:55.173565Z"
+    updatedAt: "2026-11-27T12:16:55.173565Z"
+  spring-boot: &spring-boot
+    id: 20
+    code: "SPRING_BOOT"
+    name: "Spring Boot"
+    description: "Conception d'API et de services avec le framework Spring Boot."
+    type: "HARD_SKILL"
+    status: "ACTIVE"
+    category: { id: 9, code: "DEV_BACKEND", name: "Développement backend" }
+    aliases: ["SB", "Spring"]
+    tags: ["backend", "framework", "java"]
+    levels: *generic-levels
+    createdAt: "2026-11-27T12:16:55.173565Z"
+    updatedAt: "2026-11-27T12:16:55.173565Z"
+  sql: &sql
+    id: 14
+    code: "SQL"
+    name: "SQL"
+    description: "Modélisation et requêtage de bases de données relationnelles."
+    type: "HARD_SKILL"
+    status: "ACTIVE"
+    category: { id: 7, code: "DATA", name: "Données" }
+    aliases: []
+    tags: ["base-de-donnees", "data"]
+    levels: *generic-levels
+    createdAt: "2026-11-27T12:16:55.173565Z"
+    updatedAt: "2026-11-27T12:16:55.173565Z"
+  travail-equipe: &travail-equipe
+    id: 5
+    code: "TRAVAIL_EQUIPE"
+    name: "Travail en équipe"
+    description: "Collaborer efficacement et partager l'information."
+    type: "SOFT_SKILL"
+    status: "ACTIVE"
+    category: { id: 3, code: "SAVOIR_ETRE", name: "Savoir-être" }
+    aliases: ["Collaboration"]
+    tags: ["collaboration"]
+    levels: *generic-levels
+    createdAt: "2026-11-27T12:16:55.173565Z"
+    updatedAt: "2026-11-27T12:16:55.173565Z"
+  typescript: &typescript
+    id: 18
+    code: "TYPESCRIPT"
+    name: "TypeScript"
+    description: "JavaScript typé, pour le front comme pour le back."
+    type: "HARD_SKILL"
+    status: "ACTIVE"
+    category: { id: 8, code: "DEV_FRONTEND", name: "Développement frontend" }
+    aliases: ["TS"]
+    tags: ["frontend", "javascript", "langage"]
+    levels: *generic-levels
+    createdAt: "2026-11-27T12:16:55.173565Z"
+    updatedAt: "2026-11-27T12:16:55.173565Z"
+
+paths:
+  /actuator/health:
+    get:
+      summary: Réveiller l'API et vérifier qu'elle répond
+      responses:
+        '200':
+          description: API disponible
+          content:
+            application/json:
+              example: { status: UP }
+
+  /api/skills:
+    get:
+      summary: Tout le référentiel (le Passeport le charge en une requête)
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: sort, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [DRAFT, ACTIVE, DEPRECATED] } }
+      responses:
+        '200':
+          description: Une page de compétences
+          content:
+            application/json:
+              schema:
+                $ref: './openapi.json#/components/schemas/PagedModelSkillResponse'
+              example:
+                content: [*angular, *docker, *git, *java, *jquery, *postgresql, *scrum, *spring-boot, *sql, *travail-equipe, *typescript]
+                page: { size: 100, number: 0, totalElements: 11, totalPages: 1 }
+
+  # Code inconnu : 404 au format RFC 9457.
+  # Les codes connus ont leur propre route ci-dessous, que Prism choisit en priorité.
+  /api/skills/code/{code}:
+    get:
+      summary: Compétence inconnue du Référentiel
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        '404':
+          description: Compétence introuvable
+          content:
+            application/problem+json:
+              schema:
+                $ref: './openapi.json#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Skill with code UNKNOWN not found
+                instance: /api/skills/code/UNKNOWN
+
+  /api/skills/code/ANGULAR:
+    get:
+      responses:
+        '200':
+          description: La compétence ANGULAR
+          content:
+            application/json:
+              schema: { $ref: './openapi.json#/components/schemas/SkillResponse' }
+              example: *angular
+  /api/skills/code/DOCKER:
+    get:
+      responses:
+        '200':
+          description: La compétence DOCKER
+          content:
+            application/json:
+              schema: { $ref: './openapi.json#/components/schemas/SkillResponse' }
+              example: *docker
+  /api/skills/code/GIT:
+    get:
+      responses:
+        '200':
+          description: La compétence GIT
+          content:
+            application/json:
+              schema: { $ref: './openapi.json#/components/schemas/SkillResponse' }
+              example: *git
+  /api/skills/code/JAVA:
+    get:
+      responses:
+        '200':
+          description: La compétence JAVA
+          content:
+            application/json:
+              schema: { $ref: './openapi.json#/components/schemas/SkillResponse' }
+              example: *java
+  /api/skills/code/JQUERY:
+    get:
+      responses:
+        '200':
+          description: La compétence JQUERY (DEPRECATED, seulement dans ce mock)
+          content:
+            application/json:
+              schema: { $ref: './openapi.json#/components/schemas/SkillResponse' }
+              example: *jquery
+  /api/skills/code/POSTGRESQL:
+    get:
+      responses:
+        '200':
+          description: La compétence POSTGRESQL
+          content:
+            application/json:
+              schema: { $ref: './openapi.json#/components/schemas/SkillResponse' }
+              example: *postgresql
+  /api/skills/code/SCRUM:
+    get:
+      responses:
+        '200':
+          description: La compétence SCRUM
+          content:
+            application/json:
+              schema: { $ref: './openapi.json#/components/schemas/SkillResponse' }
+              example: *scrum
+  /api/skills/code/SPRING_BOOT:
+    get:
+      responses:
+        '200':
+          description: La compétence SPRING_BOOT
+          content:
+            application/json:
+              schema: { $ref: './openapi.json#/components/schemas/SkillResponse' }
+              example: *spring-boot
+  /api/skills/code/SQL:
+    get:
+      responses:
+        '200':
+          description: La compétence SQL
+          content:
+            application/json:
+              schema: { $ref: './openapi.json#/components/schemas/SkillResponse' }
+              example: *sql
+  /api/skills/code/TRAVAIL_EQUIPE:
+    get:
+      responses:
+        '200':
+          description: La compétence TRAVAIL_EQUIPE
+          content:
+            application/json:
+              schema: { $ref: './openapi.json#/components/schemas/SkillResponse' }
+              example: *travail-equipe
+  /api/skills/code/TYPESCRIPT:
+    get:
+      responses:
+        '200':
+          description: La compétence TYPESCRIPT
+          content:
+            application/json:
+              schema: { $ref: './openapi.json#/components/schemas/SkillResponse' }
+              example: *typescript
