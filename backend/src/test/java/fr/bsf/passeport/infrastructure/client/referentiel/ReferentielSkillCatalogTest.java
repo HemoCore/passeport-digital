@@ -177,4 +177,13 @@ class ReferentielSkillCatalogTest {
         assertThatThrownBy(() -> catalog.findAll()).isInstanceOf(SkillCatalogUnavailableException.class);
         server.verify();
     }
+
+    @Test
+    void findAll_throwsUnavailable_whenTheListIsNotFound() {
+        server.expect(once(), requestTo(LIST_URL.formatted(0)))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        assertThatThrownBy(() -> catalog.findAll()).isInstanceOf(SkillCatalogUnavailableException.class);
+        server.verify();
+    }
 }

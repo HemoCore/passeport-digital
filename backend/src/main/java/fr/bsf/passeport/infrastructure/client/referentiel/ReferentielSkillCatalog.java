@@ -45,10 +45,17 @@ public class ReferentielSkillCatalog implements SkillCatalog {
         List<Skill> skills = new ArrayList<>();
         for (int page = 0; page < MAX_PAGES; page++) {
             int current = page;
-            SkillPageResponse response = call("list of skills, page " + current, () -> restClient.get()
-                    .uri("/api/skills?size={size}&page={page}&sort=code,asc", PAGE_SIZE, current)
-                    .retrieve()
-                    .body(SkillPageResponse.class));
+            SkillPageResponse response;
+            try {
+                response = call("list of skills, page " + current, () -> restClient.get()
+                        .uri("/api/skills?size={size}&page={page}&sort=code,asc", PAGE_SIZE, current)
+                        .retrieve()
+                        .body(SkillPageResponse.class));
+            } catch (HttpClientErrorException.NotFound e) {
+                // Unlike a code, the list always exists: a 404 means a wrong REFERENTIEL_URL or a moved route
+                log.error("Référentiel list of skills not found (page {}), check REFERENTIEL_URL: {}", current, e.getMessage());
+                throw new SkillCatalogUnavailableException("Référentiel list of skills not found (page " + current + ")", e);
+            }
 
             if (response == null || response.content() == null) {
                 throw new SkillCatalogUnavailableException("Empty answer from the Référentiel (page " + current + ")", null);
