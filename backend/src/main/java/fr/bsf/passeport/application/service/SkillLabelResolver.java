@@ -35,6 +35,10 @@ public class SkillLabelResolver {
         } catch (SkillCatalogUnavailableException e) {
             log.warn("Skill {} shown by its code only, Référentiel unavailable: {}", upperCaseCode, e.getMessage());
             return SkillLabel.codeOnly(upperCaseCode);
+        } catch (RuntimeException e) {
+            // Last resort: an unexpected error (bug, malformed data) must not break the screen either
+            log.error("Skill {} shown by its code only, unexpected error", upperCaseCode, e);
+            return SkillLabel.codeOnly(upperCaseCode);
         }
     }
 

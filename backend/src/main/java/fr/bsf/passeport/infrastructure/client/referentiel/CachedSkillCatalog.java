@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -64,11 +65,20 @@ public class CachedSkillCatalog implements SkillCatalog {
             return Optional.of(cached);
         }
 
+        if (current.unknownCodes().contains(upperCaseCode)) {
+            return Optional.empty();
+        }
+
         // Absent from the cache (added since the last load, or unknown): read on its own, then kept
         checkRetryDelay();
         try {
             Optional<Skill> skill = referentiel.findByCode(upperCaseCode);
-            skill.ifPresent(found -> current.skills().put(found.code(), found));
+            if (skill.isPresent()) {
+                current.skills().put(skill.get().code(), skill.get());
+            } else {
+                // Kept until the next reload only, so that a skill added later to the Référentiel shows up
+                current.unknownCodes().add(upperCaseCode);
+            }
             return skill;
         } catch (SkillCatalogUnavailableException e) {
             recordFailure();
@@ -137,7 +147,7 @@ public class CachedSkillCatalog implements SkillCatalog {
             Map<String, Skill> skills = new ConcurrentHashMap<>();
             referentiel.findAll().forEach(skill -> skills.put(skill.code(), skill));
             log.info("Référentiel loaded: {} skills", skills.size());
-            return new Snapshot(skills, clock.instant());
+            return new Snapshot(skills, ConcurrentHashMap.newKeySet(), clock.instant());
         } catch (SkillCatalogUnavailableException e) {
             recordFailure();
             throw e;
@@ -155,6 +165,6 @@ public class CachedSkillCatalog implements SkillCatalog {
         noCallBefore = clock.instant().plus(RETRY_DELAY);
     }
 
-    private record Snapshot(Map<String, Skill> skills, Instant loadedAt) {
+    private record Snapshot(Map<String, Skill> skills, Set<String> unknownCodes, Instant loadedAt) {
     }
 }

@@ -60,13 +60,23 @@ public class ReferentielSkillCatalog implements SkillCatalog {
             if (response == null || response.content() == null) {
                 throw new SkillCatalogUnavailableException("Empty answer from the Référentiel (page " + current + ")", null);
             }
-            response.content().forEach(dto -> skills.add(toSkill(dto)));
+            for (SkillResponse dto : response.content()) {
+                if (hasCode(dto)) {
+                    skills.add(toSkill(dto));
+                } else {
+                    // Without a code a skill cannot be referenced by any goal or proof: dropping it is the
+                    // only exception to "never drop a skill", rather than losing the whole list
+                    log.warn("Skill without code ignored (page {}, name '{}')", current, dto.name());
+                }
+            }
 
             boolean lastPage = response.page() == null || current >= response.page().totalPages() - 1;
             if (lastPage) {
-                break;
+                return List.copyOf(skills);
             }
         }
+        log.warn("Référentiel list of skills cut after {} pages ({} skills), the next ones are ignored",
+                MAX_PAGES, skills.size());
         return List.copyOf(skills);
     }
 
@@ -80,7 +90,7 @@ public class ReferentielSkillCatalog implements SkillCatalog {
                     .uri("/api/skills/code/{code}", upperCaseCode)
                     .retrieve()
                     .body(SkillResponse.class));
-            return Optional.ofNullable(dto).map(this::toSkill);
+            return Optional.ofNullable(dto).filter(ReferentielSkillCatalog::hasCode).map(this::toSkill);
         } catch (HttpClientErrorException.NotFound e) {
             log.debug("Skill {} unknown to the Référentiel", upperCaseCode);
             return Optional.empty();
@@ -107,6 +117,10 @@ public class ReferentielSkillCatalog implements SkillCatalog {
                 throw new SkillCatalogUnavailableException("Unexpected answer from the Référentiel: " + description, e);
             }
         }
+    }
+
+    private static boolean hasCode(SkillResponse dto) {
+        return dto.code() != null && !dto.code().isBlank();
     }
 
     private Skill toSkill(SkillResponse dto) {

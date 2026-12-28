@@ -186,4 +186,16 @@ class ReferentielSkillCatalogTest {
         assertThatThrownBy(() -> catalog.findAll()).isInstanceOf(SkillCatalogUnavailableException.class);
         server.verify();
     }
+
+    @Test
+    void findAll_ignoresASkillWithoutCode_andKeepsTheOthers() {
+        String withoutCode = """
+                {"id": 50, "code": null, "name": "Kotlin", "type": "HARD_SKILL", "status": "ACTIVE"}
+                """;
+        server.expect(requestTo(LIST_URL.formatted(0))).andRespond(withSuccess("""
+                {"content": [%s, %s], "page": {"size": 100, "number": 0, "totalElements": 2, "totalPages": 1}}
+                """.formatted(JAVA, withoutCode), MediaType.APPLICATION_JSON));
+
+        assertThat(catalog.findAll()).extracting(Skill::code).containsExactly("JAVA");
+    }
 }

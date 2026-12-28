@@ -67,8 +67,23 @@ class CachedSkillCatalogTest {
     }
 
     @Test
-    void unknownCode_returnsEmpty() {
+    void unknownCode_returnsEmpty_andIsAskedOnlyOnce() {
         assertThat(catalog.findByCode("INCONNU")).isEmpty();
+        assertThat(catalog.findByCode("INCONNU")).isEmpty();
+
+        assertThat(referentiel.findByCodeCalls).hasValue(1);
+    }
+
+    @Test
+    void unknownCode_isAskedAgainAfterAReload_inCaseItWasAddedSince() {
+        assertThat(catalog.findByCode("NEW_SKILL")).isEmpty();
+        Skill newSkill = skill("NEW_SKILL", SkillStatus.ACTIVE);
+        referentiel.readableByCode.put("NEW_SKILL", newSkill);
+        clock.advance(AFTER_TTL);
+        catalog.findAll();
+
+        assertThat(catalog.findByCode("NEW_SKILL")).contains(newSkill);
+        assertThat(referentiel.findByCodeCalls).hasValue(2);
     }
 
     @Test

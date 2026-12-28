@@ -47,6 +47,13 @@ class SkillLabelResolverTest {
     }
 
     @Test
+    void unexpectedError_showsTheCodeAlone_withoutFailing() {
+        catalog.unexpectedError = new IllegalStateException("bug (test)");
+
+        assertThat(resolver.resolve("JAVA")).isEqualTo(new SkillLabel("JAVA", "JAVA", false));
+    }
+
+    @Test
     void unknownStatus_isNotShownAsArchived() {
         assertThat(resolver.resolve("NEW_SKILL").archived()).isFalse();
     }
@@ -74,6 +81,7 @@ class SkillLabelResolverTest {
 
         private final Map<String, Skill> skills;
         boolean down;
+        RuntimeException unexpectedError;
 
         FakeCatalog(Map<String, Skill> skills) {
             this.skills = skills;
@@ -92,6 +100,9 @@ class SkillLabelResolverTest {
         }
 
         private void failIfDown() {
+            if (unexpectedError != null) {
+                throw unexpectedError;
+            }
             if (down) {
                 throw new SkillCatalogUnavailableException("Référentiel down (test)", null);
             }
