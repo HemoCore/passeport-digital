@@ -48,6 +48,40 @@ label {
   font-size: var(--font-size-label);
 }
 
+// Pages outside the common layout: access denied, login failed, return from the login page
+.standalone-page {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 96px 32px;
+
+  p {
+    margin: 12px 0 24px;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+  }
+}
+
+.button {
+  display: inline-block;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: var(--color-card-bg);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-primary-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
 ::selection {
   background: #BDF0BD;
   color: var(--color-primary);

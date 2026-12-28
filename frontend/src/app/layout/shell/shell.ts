@@ -2,8 +2,10 @@ import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { Space } from '../../models/auth';
+import { Auth } from '../../services/auth/auth';
 import { Header } from '../header/header';
-import { DEMO_USERS, Space } from '../navigation';
+import { toCurrentUser } from '../navigation';
 import { Sidebar } from '../sidebar/sidebar';
 
 /** Data merged from the active route and its parents (see app.routes.ts). */
@@ -24,6 +26,7 @@ interface LayoutRouteData {
 })
 export class Shell {
   private readonly router = inject(Router);
+  private readonly auth = inject(Auth);
 
   private readonly routeData = toSignal(
     this.router.events.pipe(
@@ -33,8 +36,9 @@ export class Shell {
     { initialValue: this.readRouteData() },
   );
 
-  protected readonly space = computed<Space>(() => this.routeData().space ?? 'apprentice');
-  protected readonly user = computed(() => DEMO_USERS[this.space()]);
+  protected readonly space = computed<Space>(() => this.routeData().space ?? 'APPRENTICE');
+  /** Never null here: the guards only open the layout to a signed-in user. */
+  protected readonly user = computed(() => toCurrentUser(this.auth.user()!));
 
   /** Dashboards have no title in the routes: they greet the user instead. */
   protected readonly title = computed(
@@ -42,7 +46,7 @@ export class Shell {
   );
 
   protected readonly roleBadge = computed(() =>
-    this.space() === 'validator' ? this.user().role : null,
+    this.space() === 'VALIDATOR' ? this.user().role : null,
   );
 
   private readRouteData(): LayoutRouteData {

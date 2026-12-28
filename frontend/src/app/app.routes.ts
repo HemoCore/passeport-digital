@@ -1,22 +1,30 @@
 import { Routes } from '@angular/router';
 import { Shell } from './layout/shell/shell';
+import { AccessDenied } from './pages/access-denied/access-denied';
+import { Callback } from './pages/callback/callback';
+import { LoginFailed } from './pages/login-failed/login-failed';
+import { homeGuard, spaceGuard } from './services/auth/auth-guards';
 
 /**
  * Two spaces: apprentice (/alternant) and validator (/validateur), both inside the common layout (Shell).
  * - data.space: lets the layout pick the right menu.
  * - data.title: page title shown in the header (French, user-facing).
  *   Dashboards have none: the header greets the user instead.
- * Access rights are checked by the back-end; role guards will come with bsf-auth.
+ * Each space is reserved to its users (spaceGuard); the back-end checks the rights again on every call.
  */
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'alternant' },
+  { path: '', pathMatch: 'full', canActivate: [homeGuard], children: [] },
+  { path: 'callback', component: Callback },
+  { path: 'acces-refuse', component: AccessDenied },
+  { path: 'connexion-impossible', component: LoginFailed },
   {
     path: '',
     component: Shell,
     children: [
       {
         path: 'alternant',
-        data: { space: 'apprentice' },
+        data: { space: 'APPRENTICE' },
+        canActivateChild: [spaceGuard('APPRENTICE')],
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'tableau-de-bord' },
           {
@@ -45,7 +53,8 @@ export const routes: Routes = [
       },
       {
         path: 'validateur',
-        data: { space: 'validator' },
+        data: { space: 'VALIDATOR' },
+        canActivateChild: [spaceGuard('VALIDATOR')],
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'tableau-de-bord' },
           {

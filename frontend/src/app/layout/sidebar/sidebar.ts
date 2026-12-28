@@ -1,7 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { CurrentUser, NAVIGATION, Space } from '../navigation';
+import { Space } from '../../models/auth';
+import { CurrentUser, NAVIGATION } from '../navigation';
 
 @Component({
   selector: 'app-sidebar',

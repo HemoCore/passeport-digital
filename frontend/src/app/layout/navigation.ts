@@ -1,5 +1,4 @@
-/** The two spaces of the Passeport (value of `data.space` on the routes). */
-export type Space = 'apprentice' | 'validator';
+import { Space, User } from '../models/auth';
 
 export interface NavItem {
   label: string;
@@ -35,7 +34,7 @@ const ICONS = {
 
 /** Menu of each space (labels are user-facing, in French). */
 export const NAVIGATION: Record<Space, { sectionLabel: string; items: NavItem[]; settings: NavItem }> = {
-  apprentice: {
+  APPRENTICE: {
     sectionLabel: 'Mon espace',
     items: [
       { label: 'Tableau de bord', link: '/alternant/tableau-de-bord', iconPaths: ICONS.dashboard },
@@ -44,7 +43,7 @@ export const NAVIGATION: Record<Space, { sectionLabel: string; items: NavItem[];
     ],
     settings: { label: 'Paramètres', link: '/alternant/parametres', iconPaths: ICONS.settings },
   },
-  validator: {
+  VALIDATOR: {
     sectionLabel: 'Espace validateur',
     items: [
       { label: 'Tableau de bord', link: '/validateur/tableau-de-bord', iconPaths: ICONS.dashboard },
@@ -56,11 +55,22 @@ export const NAVIGATION: Record<Space, { sectionLabel: string; items: NavItem[];
   },
 };
 
-/**
- * Fictitious users shown until the bsf-auth login is plugged in
- * (the real name and roles will come from the access token).
- */
-export const DEMO_USERS: Record<Space, CurrentUser> = {
-  apprentice: { firstName: 'Clara', lastName: 'Martin', initials: 'CM', role: 'Alternante · M2i' },
-  validator: { firstName: 'Marc', lastName: 'Delattre', initials: 'MD', role: 'Tuteur entreprise' },
+/** User-facing name of the roles that open the Passeport. */
+const ROLE_LABELS: Record<string, string> = {
+  ALTERNANT: 'Alternant',
+  TUTEUR: 'Tuteur entreprise',
+  REFERENT_M2I: 'Référent M2i',
+  REFERENT_MAALSI: 'Référent MAALSI',
+  RESPONSABLE_PEDAGOGIQUE: 'Responsable pédagogique',
 };
+
+/** What the layout shows of the signed-in user. */
+export function toCurrentUser(user: User): CurrentUser {
+  const { firstName, lastName } = user;
+  return {
+    firstName,
+    lastName,
+    initials: (firstName.charAt(0) + lastName.charAt(0)).toUpperCase(),
+    role: user.roles.flatMap((role) => ROLE_LABELS[role] ?? []).join(' · '),
+  };
+}
