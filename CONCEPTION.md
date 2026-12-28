@@ -36,6 +36,14 @@ Identifiants en UUID. Les utilisateurs, projets et livrables sont désignés par
 
 À compléter story par story : chaque nouvel endpoint est ajouté ici avant d'être codé.
 
+| Route | Accès | Réponse |
+|---|---|---|
+| `GET /api/v1/status` | public | État de l'API |
+| `GET /api/v1/auth/config` | public | `{ authorizationUrl, tokenUrl, clientId, scope }` : où se connecter. Aucun secret |
+| `GET /api/v1/me` | tout jeton valide | `{ id, email, roles, space }` ; `space` vaut `APPRENTICE`, `VALIDATOR` ou `null` (pas d'accès au Passeport) |
+
+Toutes les autres routes exigent un jeton valide et un rôle qui ouvre le Passeport (sinon 401 ou 403).
+
 ## Règles des cas d'utilisation
 
 Déroulé validé pour les cas d'utilisation sensibles, à respecter lors de leur développement.

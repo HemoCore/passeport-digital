@@ -112,14 +112,51 @@ docker compose up -d --wait db
 | `DB_URL` | Adresse JDBC complète (recette et prod, obligatoire) | construite à partir de `DB_PORT` et `DB_NAME` en `dev` |
 | `API_PORT` | Port de l'API sur le poste (`docker compose up`) | `8080` |
 | `FRONT_PORT` | Port de l'interface sur le poste (`docker compose up`) | `4201` |
+| `AUTH_ISSUER` | Adresse de `bsf-auth` : page de connexion et émetteur des jetons (recette et prod, obligatoire) | `http://localhost:9000` en `dev` |
+| `AUTH_CLIENT_ID` | Client OIDC public du Passeport (recette et prod, obligatoire) | `passeport-dev` en `dev` |
+| `AUTH_JWKS_URI` | Clé publique de `bsf-auth`, vue depuis le back-end | `AUTH_ISSUER` + `/.well-known/jwks.json` |
+| `AUTH_TEST_TOKENS_ENABLED` | Générateur de jetons de test, en `dev` seulement | `false` |
+| `AUTH_TEST_TOKENS_LIFETIME` | Durée des jetons de test (`1m` pour tester l'expiration) | `30m` |
 
 Si le port 5432 est déjà pris par une autre base, mettre `DB_PORT=5433` dans `.env` **et** lancer le back-end avec la même valeur (`DB_PORT=5433 mvn spring-boot:run`) : Spring ne lit pas le fichier `.env`.
 
-En recette et en prod, `DB_URL`, `DB_USERNAME` et `DB_PASSWORD` sont obligatoires : sans elles, l'API refuse de démarrer.
+En recette et en prod, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `AUTH_ISSUER` et `AUTH_CLIENT_ID` sont obligatoires : sans elles, l'API refuse de démarrer.
 
 **Migrations** : les tables sont créées par Flyway, à partir des scripts de `backend/src/main/resources/db/migration/` (`V1__create_passeport_tables.sql` pour les 6 tables). Elles s'appliquent automatiquement au démarrage du back-end. Au démarrage, Hibernate vérifie aussi que les entités JPA correspondent aux tables, sans jamais les modifier.
 
 Pour changer le schéma, ajouter un nouveau script `V2__description.sql`, `V3__…` : ne jamais modifier une migration déjà fusionnée dans `develop`, car Flyway refuserait de démarrer sur les bases où elle a déjà été appliquée.
+
+### Connexion
+
+L'utilisateur se connecte sur la page de `bsf-auth` (Portail), puis revient sur `/callback`. Le front demande les adresses à l'API (`GET /api/v1/auth/config`) : rien n'est à changer dans le code Angular selon l'environnement.
+
+| Rôle dans le jeton | Espace ouvert |
+|---|---|
+| `ALTERNANT` | `/alternant` |
+| `TUTEUR`, `REFERENT_M2I`, `REFERENT_MAALSI`, `RESPONSABLE_PEDAGOGIQUE` | `/validateur` |
+| `ADMINISTRATEUR`, `PORTEUR`, `EXPERT` | aucun : « Accès refusé » |
+
+**Sans `bsf-auth`** : mettre `AUTH_TEST_TOKENS_ENABLED=true` dans `.env` (Docker), ou lancer `AUTH_TEST_TOKENS_ENABLED=true mvn spring-boot:run`. La page de connexion est remplacée par une liste d'utilisateurs fictifs, un par rôle au moins. Le reste du parcours est identique. Pour changer d'utilisateur, ouvrir un nouvel onglet : chaque onglet a sa propre connexion. Le générateur n'existe que dans le profil `dev` ; en recette et en prod, la variable est ignorée.
+
+Obtenir un jeton pour curl ou Postman (`alice`, `hugo`, `claire`, `david`, `fanny`, `karim`, `paul`, `emma`, `adam`) :
+
+```bash
+curl -X POST "http://localhost:8080/api/dev-auth/tokens?user=claire"
+```
+
+**Dans le code**
+
+| Besoin | Comment |
+|---|---|
+| Réserver une route de l'API à un espace | `@PreAuthorize("hasAuthority('SPACE_VALIDATOR')")` (ou `SPACE_APPRENTICE`) |
+| Connaître l'utilisateur dans un contrôleur | paramètre `@AuthenticationPrincipal CurrentUser user` |
+| Appeler `bsf-auth` ou le Portail depuis un adaptateur | le jeton de l'utilisateur est dans `CurrentUserAuthentication.getCredentials().getTokenValue()` ; ne pas le conserver après la requête |
+| Appeler l'API depuis le front | `HttpClient` avec une adresse `/api/v1/…` : le jeton est ajouté tout seul |
+| Garder la saisie d'un formulaire si la connexion est relancée | `<form [formGroup]="form" appKeepDraft="cle-du-formulaire">` (directive `KeepDraft`) |
+
+Toute nouvelle route de l'API est fermée par défaut : il faut un jeton et un rôle du Passeport. Le rôle ne suffit pas toujours : vérifier aussi dans le cas d'utilisation que la donnée concerne bien l'utilisateur (son passeport, son alternant, sa formation).
+
+Le navigateur n'autorise le calcul PKCE qu'en `https` ou sur `localhost` : ouvrir l'application par le nom ou l'adresse IP d'un autre poste en `http` ne permet pas de se connecter.
 
 ### Back-end seul (sans Docker)
 
@@ -160,7 +197,7 @@ pnpm install
 pnpm start
 ```
 
-L'interface démarre sur http://localhost:4201 (`/alternant/tableau-de-bord` pour l'espace alternant, `/validateur/tableau-de-bord` pour l'espace validateur). La page se recharge à chaque modification.
+L'interface démarre sur http://localhost:4201 et ouvre l'espace de l'utilisateur connecté. Les appels `/api/` sont transmis au back-end sur le port 8080 (`proxy.conf.json`), qui doit être lancé. La page se recharge à chaque modification.
 
 | Besoin | Commande |
 |---|---|
