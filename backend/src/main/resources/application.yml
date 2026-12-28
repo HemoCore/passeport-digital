@@ -43,3 +43,14 @@ server:
 passeport:
   # Version du pom.xml, renseignée par Maven au build
   version: '@project.version@'
+
+  # Connexion commune OIDC du Portail (bsf-auth). Client public : aucun secret.
+  auth:
+    # Adresse publique de bsf-auth : émetteur (iss) attendu dans les jetons, et page de connexion
+    issuer: ${AUTH_ISSUER}
+    client-id: ${AUTH_CLIENT_ID}
+    # Clé publique de bsf-auth, lue par le back-end (adresse différente de l'émetteur dans Docker)
+    jwks-uri: ${AUTH_JWKS_URI:${passeport.auth.issuer}/.well-known/jwks.json}
+    # Générateur de jetons de test : ignoré hors du profil dev, même s'il est activé ici
+    test-tokens:
+      enabled: false
