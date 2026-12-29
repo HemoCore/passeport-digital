@@ -117,6 +117,8 @@ export class Auth {
       );
       this.sessions.save({
         accessToken: tokens.access_token,
+        idToken: tokens.id_token,
+        logoutUrl: settings.logoutUrl,
         obtainedAt,
         expiresAt: obtainedAt + tokens.expires_in * 1000,
         user: { ...me, ...namesFrom(tokens.id_token, me) },
@@ -126,6 +128,24 @@ export class Auth {
       console.error('Login could not be completed', error);
       this.showFailure();
     }
+  }
+
+  /** Closes the session shared by the Portail and the Passeport, then comes back to the login page. */
+  logout(): void {
+    const session = this.sessions.session();
+    if (this.leaving || !session) {
+      return;
+    }
+    this.leaving = true;
+    // Tokens and drafts: nothing of this user stays in the tab
+    sessionStorage.clear();
+    this.sessions.forgetToken();
+    const params = new URLSearchParams({
+      id_token_hint: session.idToken,
+      // Declared as is on the bsf-auth side, final slash included
+      post_logout_redirect_uri: `${window.location.origin}/`,
+    });
+    this.leaveTo(`${session.logoutUrl}?${params}`);
   }
 
   private settings(): Promise<LoginSettings> {

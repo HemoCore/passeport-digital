@@ -4,6 +4,7 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
 import java.security.interfaces.RSAPublicKey;
+import java.text.ParseException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -19,9 +20,12 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.stereotype.Component;
 
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.nimbusds.jwt.SignedJWT;
 
 import fr.bsf.passeport.infrastructure.security.AuthProperties;
 
@@ -64,6 +68,14 @@ public class TestTokenGenerator {
 
     String idToken(TestUser user) {
         return sign(claims(user).claim("given_name", user.firstName()).claim("family_name", user.lastName()));
+    }
+
+    boolean hasSigned(String token) {
+        try {
+            return SignedJWT.parse(token).verify(new RSASSAVerifier(publicKey()));
+        } catch (ParseException | JOSEException ex) {
+            return false;
+        }
     }
 
     private JwtClaimsSet.Builder claims(TestUser user) {

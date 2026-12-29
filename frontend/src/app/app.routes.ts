@@ -3,7 +3,7 @@ import { Shell } from './layout/shell/shell';
 import { AccessDenied } from './pages/access-denied/access-denied';
 import { Callback } from './pages/callback/callback';
 import { LoginFailed } from './pages/login-failed/login-failed';
-import { homeGuard, spaceGuard } from './services/auth/auth-guards';
+import { accessDeniedGuard, homeGuard, spaceGuard } from './services/auth/auth-guards';
 
 /**
  * Two spaces: apprentice (/alternant) and validator (/validateur), both inside the common layout (Shell).
@@ -15,7 +15,7 @@ import { homeGuard, spaceGuard } from './services/auth/auth-guards';
 export const routes: Routes = [
   { path: '', pathMatch: 'full', canActivate: [homeGuard], children: [] },
   { path: 'callback', component: Callback },
-  { path: 'acces-refuse', component: AccessDenied },
+  { path: 'acces-refuse', component: AccessDenied, canActivate: [accessDeniedGuard] },
   { path: 'connexion-impossible', component: LoginFailed },
   {
     path: '',

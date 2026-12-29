@@ -26,6 +26,17 @@ export function spaceGuard(space: Space): CanActivateChildFn {
   };
 }
 
+/** "Accès refusé" is about a signed-in user. */
+export const accessDeniedGuard: CanActivateFn = async () => {
+  const auth = inject(Auth);
+  if (!auth.isSignedIn()) {
+    // The browser history restores this page on `/` after a logout: without this, no way to sign in again
+    await auth.login('/');
+    return false;
+  }
+  return true;
+};
+
 /** `/`: opens the user's own space. */
 export const homeGuard: CanActivateFn = async () => {
   const auth = inject(Auth);

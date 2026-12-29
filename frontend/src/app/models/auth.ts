@@ -1,10 +1,11 @@
 /** The two spaces of the Passeport; the back-end deduces the user's one from the token's roles. */
 export type Space = 'APPRENTICE' | 'VALIDATOR';
 
-/** `GET /api/v1/auth/config`: where to sign in (bsf-auth, or the test token generator). */
+/** `GET /api/v1/auth/config`: where to sign in and out (bsf-auth, or the test token generator). */
 export interface LoginSettings {
   authorizationUrl: string;
   tokenUrl: string;
+  logoutUrl: string;
   clientId: string;
   scope: string;
 }

@@ -40,7 +40,7 @@ public class BsfAuthConfig {
         // The generator's addresses are relative: the front-end reaches them through its /api/ proxy
         String base = testTokens.getIfAvailable() != null ? TestTokenGenerator.BASE_PATH : properties.issuer();
         LoginSettings settings = new LoginSettings(base + "/oauth2/authorize", base + "/oauth2/token",
-                properties.clientId(), SCOPE);
+                base + "/connect/logout", properties.clientId(), SCOPE);
         return () -> settings;
     }
 }

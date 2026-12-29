@@ -11,6 +11,7 @@ import { Session, SessionStore } from '../services/auth/session-store';
 export const SETTINGS = {
   authorizationUrl: 'http://localhost:9000/oauth2/authorize',
   tokenUrl: 'http://localhost:9000/oauth2/token',
+  logoutUrl: 'http://localhost:9000/connect/logout',
   clientId: 'passeport-dev',
   scope: 'openid profile email',
 };
@@ -40,6 +41,8 @@ export function signIn(
   const me: Me = { id, email: 'alice.martin@exemple.test', roles, space };
   TestBed.inject(SessionStore).save({
     accessToken: 'the-token',
+    idToken: 'the-id-token',
+    logoutUrl: SETTINGS.logoutUrl,
     obtainedAt: now - 60_000,
     expiresAt: now + 600_000,
     user: { ...me, firstName: 'Alice', lastName: 'Martin' },

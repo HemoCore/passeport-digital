@@ -3,6 +3,9 @@ import { User } from '../../models/auth';
 
 export interface Session {
   accessToken: string;
+  /** Only to sign out: bsf-auth asks for it to close the session. */
+  idToken: string;
+  logoutUrl: string;
   obtainedAt: number;
   expiresAt: number;
   user: User;
@@ -12,7 +15,7 @@ export interface Session {
 const EXPIRY_MARGIN_MS = 10_000;
 const STORAGE_KEY = 'passeport.session';
 
-/** The access token and its user, in this tab only: they survive a reload and disappear when it is closed. */
+/** The tokens and their user, in this tab only: they survive a reload and disappear when it is closed. */
 @Injectable({ providedIn: 'root' })
 export class SessionStore {
   private readonly current = signal<Session | null>(SessionStore.read());
@@ -29,10 +32,10 @@ export class SessionStore {
     this.current.set(session);
   }
 
-  /** Forgets the token. The screen keeps showing the user until the browser leaves the page. */
+  /** Forgets the tokens. The screen keeps showing the user until the browser leaves the page. */
   forgetToken(): void {
     sessionStorage.removeItem(STORAGE_KEY);
-    this.current.update((session) => session && { ...session, accessToken: '', expiresAt: 0 });
+    this.current.update((session) => session && { ...session, accessToken: '', idToken: '', expiresAt: 0 });
   }
 
   private static read(): Session | null {

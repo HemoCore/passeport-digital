@@ -55,6 +55,7 @@ class SecurityTest {
         mvc.perform(get("/api/v1/auth/config")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.authorizationUrl").value(BSF_AUTH.issuer() + "/oauth2/authorize"))
                 .andExpect(jsonPath("$.tokenUrl").value(BSF_AUTH.issuer() + "/oauth2/token"))
+                .andExpect(jsonPath("$.logoutUrl").value(BSF_AUTH.issuer() + "/connect/logout"))
                 .andExpect(jsonPath("$.clientId").value("passeport-dev"));
     }
 

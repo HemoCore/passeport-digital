@@ -32,6 +32,7 @@ import fr.bsf.passeport.infrastructure.security.AuthProperties;
 public class TestTokensController {
 
     private static final Pattern LOCAL_CALLBACK = Pattern.compile("http://localhost(:\\d+)?/callback");
+    private static final Pattern LOCAL_HOME = Pattern.compile("http://localhost(:\\d+)?/");
     private static final int CODE_LIFETIME_SECONDS = 60;
 
     private record PendingCode(TestUser user, String redirectUri, String codeChallenge, Instant expiresAt) {
@@ -85,6 +86,16 @@ public class TestTokensController {
             return ResponseEntity.badRequest().body(Map.of("error", "invalid_grant"));
         }
         return tokensOf(pending.user());
+    }
+
+    // No session to close here: the list of users is shown at each login
+    @GetMapping("/connect/logout")
+    public ResponseEntity<String> logout(@RequestParam("id_token_hint") String idToken,
+            @RequestParam("post_logout_redirect_uri") String returnUri) {
+        if (!generator.hasSigned(idToken) || !LOCAL_HOME.matcher(returnUri).matches()) {
+            return ResponseEntity.badRequest().contentType(MediaType.TEXT_PLAIN).body("invalid_request");
+        }
+        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(returnUri)).build();
     }
 
     /** Shortcut for curl or Postman: the tokens of a user, without the login flow. */

@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { SETTINGS, answerSettings, idToken, loginUrl, setUpApp, signIn } from '../../testing/auth-testing';
 import { Auth } from './auth';
 import { codeChallenge } from './pkce';
+import { SessionStore } from './session-store';
 
 describe('Login', () => {
   let leaveTo: ReturnType<typeof setUpApp>['leaveTo'];
@@ -71,6 +72,10 @@ describe('Login', () => {
     await vi.waitFor(() => expect(router.url).toBe('/alternant/preuves'));
     expect(TestBed.inject(Auth).accessToken()).toBe('new-token');
     expect(TestBed.inject(Auth).user()?.firstName).toBe('Alice');
+    expect(TestBed.inject(SessionStore).session()).toMatchObject({
+      idToken: idToken({ given_name: 'Alice', family_name: 'Martin' }),
+      logoutUrl: SETTINGS.logoutUrl,
+    });
   });
 
   it('does not leave the code in the address when the page asked for is forbidden', async () => {
@@ -139,6 +144,25 @@ describe('Login', () => {
       expect(url.toString()).not.toContain('the-token');
       expect(answered).not.toHaveBeenCalled();
       expect(TestBed.inject(Auth).isSignedIn()).toBe(false);
+    });
+
+    it('erases everything, then closes the shared session on bsf-auth', async () => {
+      const harness = await RouterTestingHarness.create();
+      signIn('APPRENTICE', ['ALTERNANT']);
+      sessionStorage.setItem('passeport.draft.proof', '{}');
+      await harness.navigateByUrl('/alternant/preuves');
+      harness.fixture.nativeElement.querySelector('app-sidebar button').click();
+
+      const url = await loginUrl(leaveTo);
+      expect(url.origin + url.pathname).toBe(SETTINGS.logoutUrl);
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        id_token_hint: 'the-id-token',
+        post_logout_redirect_uri: `${window.location.origin}/`,
+      });
+      expect(sessionStorage.length).toBe(0);
+      expect(TestBed.inject(Auth).isSignedIn()).toBe(false);
+      // By a navigation, never in AJAX: the session is in a cookie of bsf-auth
+      http.verify();
     });
 
     it('does not even call the API with an expired token', async () => {

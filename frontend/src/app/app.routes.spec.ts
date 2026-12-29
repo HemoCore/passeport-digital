@@ -87,13 +87,22 @@ describe('Screens of each role', () => {
     expect(page().querySelector('a')?.getAttribute('href')).toBe('/alternant/tableau-de-bord');
   });
 
-  it('tells a user without a Passeport role, with no link to a page', async () => {
+  it('tells a user without a Passeport role, who can only sign out', async () => {
     signIn(null, ['PORTEUR']);
     for (const url of ['/', ...APPRENTICE_PAGES, ...VALIDATOR_PAGES]) {
       await expectAccessDenied(url);
     }
     expect(page().textContent).toContain("n'a pas accès au Passeport Digital");
     expect(page().querySelector('a')).toBeNull();
+    page().querySelector('button')!.click();
+    expect(leaveTo).toHaveBeenCalledOnce();
+  });
+
+  it('asks to sign in when the browser restores the denied page after a logout', async () => {
+    void harness.navigateByUrl('/acces-refuse').catch(() => undefined);
+    await answerSettings();
+    await loginUrl(leaveTo);
+    expect(page().querySelector('h1')).toBeNull();
   });
 
   it('restarts the login when the token expires between two pages', async () => {

@@ -3,6 +3,7 @@ package fr.bsf.passeport.infrastructure.security.testtokens;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -50,7 +51,8 @@ class TestTokensTest {
     void loginSettings_pointToTheGenerator() throws Exception {
         mvc.perform(get("/api/v1/auth/config")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.authorizationUrl").value("/api/dev-auth/oauth2/authorize"))
-                .andExpect(jsonPath("$.tokenUrl").value("/api/dev-auth/oauth2/token"));
+                .andExpect(jsonPath("$.tokenUrl").value("/api/dev-auth/oauth2/token"))
+                .andExpect(jsonPath("$.logoutUrl").value("/api/dev-auth/connect/logout"));
     }
 
     @ParameterizedTest
@@ -85,6 +87,23 @@ class TestTokensTest {
     void tokenShortcut_worksWithoutTheLoginFlow() throws Exception {
         mvc.perform(post("/api/dev-auth/tokens").param("user", "claire")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.access_token").exists());
+    }
+
+    @Test
+    void logout_returnsToTheApplication_onlyWithItsOwnTokenAndAddress() throws Exception {
+        String tokens = mvc.perform(post("/api/dev-auth/tokens").param("user", "alice"))
+                .andReturn().getResponse().getContentAsString();
+        String idToken = JsonPath.read(tokens, "$.id_token");
+
+        mvc.perform(logout(idToken, "http://localhost:4201/")).andExpect(status().isFound())
+                .andExpect(header().string(HttpHeaders.LOCATION, "http://localhost:4201/"));
+        mvc.perform(logout("undefined", "http://localhost:4201/")).andExpect(status().isBadRequest());
+        mvc.perform(logout(idToken, "http://localhost.pirate.example/")).andExpect(status().isBadRequest());
+    }
+
+    private static MockHttpServletRequestBuilder logout(String idToken, String returnUri) {
+        return get("/api/dev-auth/connect/logout")
+                .queryParam("id_token_hint", idToken).queryParam("post_logout_redirect_uri", returnUri);
     }
 
     private String codeFor(TestUser user) throws Exception {

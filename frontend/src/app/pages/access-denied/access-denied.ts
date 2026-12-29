@@ -9,7 +9,7 @@ import { HOME_OF } from '../../services/auth/auth-guards';
   templateUrl: './access-denied.html',
 })
 export class AccessDenied {
-  private readonly auth = inject(Auth);
+  protected readonly auth = inject(Auth);
 
   /** Null for a user without any role in the Passeport: there is no page to go back to. */
   protected readonly home = computed(() => {
