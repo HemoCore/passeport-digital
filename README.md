@@ -136,9 +136,17 @@ L'utilisateur se connecte sur la page de `bsf-auth` (Portail), puis revient sur 
 | `TUTEUR`, `REFERENT_M2I`, `REFERENT_MAALSI`, `RESPONSABLE_PEDAGOGIQUE` | `/validateur` |
 | `ADMINISTRATEUR`, `PORTEUR`, `EXPERT` | aucun : « Accès refusé » |
 
-**Sans `bsf-auth`** : mettre `AUTH_TEST_TOKENS_ENABLED=true` dans `.env` (Docker), ou lancer `AUTH_TEST_TOKENS_ENABLED=true mvn spring-boot:run`. La page de connexion est remplacée par une liste d'utilisateurs fictifs, un par rôle au moins. Le reste du parcours est identique. Pour changer d'utilisateur, ouvrir un nouvel onglet : chaque onglet a sa propre connexion. Le générateur n'existe que dans le profil `dev` ; en recette et en prod, la variable est ignorée.
+**Avec le `bsf-auth` en ligne** (données fictives seulement, pas d'appels en boucle : le service est payant) : mettre cette ligne dans `.env`, sans barre à la fin. Les comptes sont dans le [README de `bsf-auth`](https://github.com/AsKing07/bsf-auth#comptes-pour-essayer) ; le mot de passe se demande en privé et ne s'écrit ni dans le dépôt, ni dans un ticket.
 
-Obtenir un jeton pour curl ou Postman (`alice`, `hugo`, `claire`, `david`, `fanny`, `karim`, `paul`, `emma`, `adam`) :
+```
+AUTH_ISSUER=https://bsf-auth.greensand-95c08554.belgiumcentral.azurecontainerapps.io
+```
+
+**Déconnexion** : « Se déconnecter » efface les jetons, puis ferme la session commune sur `bsf-auth` (`/connect/logout`). Le Portail redemandera donc aussi le mot de passe.
+
+**Sans `bsf-auth`** : mettre `AUTH_TEST_TOKENS_ENABLED=true` dans `.env` (Docker), ou lancer `AUTH_TEST_TOKENS_ENABLED=true mvn spring-boot:run`. La page de connexion est remplacée par une liste d'utilisateurs fictifs, un par rôle au moins. Le reste du parcours est identique. Pour changer d'utilisateur, se déconnecter, ou ouvrir un nouvel onglet : chaque onglet a sa propre connexion. Le générateur n'existe que dans le profil `dev` ; en recette et en prod, la variable est ignorée.
+
+Obtenir un jeton pour curl ou Postman (`alice`, `hugo`, `ines`, `claire`, `david`, `gabriel`, `fanny`, `emilie`, `leo`, `adam`) :
 
 ```bash
 curl -X POST "http://localhost:8080/api/dev-auth/tokens?user=claire"
@@ -150,6 +158,7 @@ curl -X POST "http://localhost:8080/api/dev-auth/tokens?user=claire"
 |---|---|
 | Réserver une route de l'API à un espace | `@PreAuthorize("hasAuthority('SPACE_VALIDATOR')")` (ou `SPACE_APPRENTICE`) |
 | Connaître l'utilisateur dans un contrôleur | paramètre `@AuthenticationPrincipal CurrentUser user` |
+| Savoir si l'utilisateur est référent d'une formation | `user.isReferentOf("M2I")` ; `RESPONSABLE_PEDAGOGIQUE`, chargée des deux formations, est à vérifier à part |
 | Appeler `bsf-auth` ou le Portail depuis un adaptateur | le jeton de l'utilisateur est dans `CurrentUserAuthentication.getCredentials().getTokenValue()` ; ne pas le conserver après la requête |
 | Appeler l'API depuis le front | `HttpClient` avec une adresse `/api/v1/…` : le jeton est ajouté tout seul |
 | Garder la saisie d'un formulaire si la connexion est relancée | `<form [formGroup]="form" appKeepDraft="cle-du-formulaire">` (directive `KeepDraft`) |
