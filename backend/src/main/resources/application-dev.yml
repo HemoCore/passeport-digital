@@ -8,6 +8,15 @@ spring:
     username: ${DB_USERNAME:passeport}
     password: ${DB_PASSWORD:passeport}
 
+passeport:
+  auth:
+    issuer: ${AUTH_ISSUER:http://localhost:9000}
+    client-id: ${AUTH_CLIENT_ID:passeport-dev}
+    # true : se connecter sans bsf-auth, avec un utilisateur de test au choix (tous les rôles)
+    test-tokens:
+      enabled: ${AUTH_TEST_TOKENS_ENABLED:false}
+      lifetime: ${AUTH_TEST_TOKENS_LIFETIME:30m}
+
 logging:
   level:
     fr.bsf.passeport: DEBUG

@@ -9,6 +9,8 @@ import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -49,6 +51,20 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiError> handleBadInput(Exception ex, HttpServletRequest request) {
         return build(HttpStatusCode.valueOf(400), ErrorCode.INVALID_REQUEST,
                 ErrorCode.INVALID_REQUEST.defaultMessage(), request);
+    }
+
+    /** No token, or a token refused by the security layer (expired, wrong signature or issuer). */
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiError> handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
+        return build(HttpStatusCode.valueOf(401), ErrorCode.UNAUTHENTICATED,
+                ErrorCode.UNAUTHENTICATED.defaultMessage(), request);
+    }
+
+    /** Valid token, but the user's roles do not allow the action (URL rules and {@code @PreAuthorize}). */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        return build(HttpStatusCode.valueOf(403), ErrorCode.ACCESS_DENIED,
+                ErrorCode.ACCESS_DENIED.defaultMessage(), request);
     }
 
     /** Spring MVC errors (unknown route, wrong method...) and unexpected errors. */

@@ -12,6 +12,15 @@
 <div class="footer">
   <ng-container *ngTemplateOutlet="navLink; context: { $implicit: menu().settings }" />
 
+  <button type="button" class="nav-item" (click)="auth.logout()">
+    <svg class="nav-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="M16 17l5-5-5-5" />
+      <path d="M21 12H9" />
+    </svg>
+    <span>Se déconnecter</span>
+  </button>
+
   <div class="user">
     <span class="avatar" aria-hidden="true">{{ user().initials }}</span>
     <span class="user-text">
