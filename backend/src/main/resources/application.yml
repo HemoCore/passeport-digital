@@ -52,3 +52,14 @@ passeport:
     timeout: ${REFERENTIEL_TIMEOUT:60s}
     # Durée du cache des compétences, entre 5 et 15 minutes (sinon l'application refuse de démarrer)
     cache-ttl: ${REFERENTIEL_CACHE_TTL:10m}
+
+  # Connexion commune OIDC du Portail (bsf-auth). Client public : aucun secret.
+  auth:
+    # Adresse publique de bsf-auth : émetteur (iss) attendu dans les jetons, et page de connexion
+    issuer: ${AUTH_ISSUER}
+    client-id: ${AUTH_CLIENT_ID}
+    # Clé publique de bsf-auth, lue par le back-end (adresse différente de l'émetteur dans Docker)
+    jwks-uri: ${AUTH_JWKS_URI:${passeport.auth.issuer}/.well-known/jwks.json}
+    # Générateur de jetons de test : ignoré hors du profil dev, même s'il est activé ici
+    test-tokens:
+      enabled: false

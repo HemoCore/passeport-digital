@@ -13,6 +13,13 @@ passeport:
   referentiel:
     base-url: ${REFERENTIEL_URL:http://localhost:${REFERENTIEL_MOCK_PORT:4012}}
     timeout: ${REFERENTIEL_TIMEOUT:5s}
+  auth:
+    issuer: ${AUTH_ISSUER:http://localhost:9000}
+    client-id: ${AUTH_CLIENT_ID:passeport-dev}
+    # true : se connecter sans bsf-auth, avec un utilisateur de test au choix (tous les rôles)
+    test-tokens:
+      enabled: ${AUTH_TEST_TOKENS_ENABLED:false}
+      lifetime: ${AUTH_TEST_TOKENS_LIFETIME:30m}
 
 logging:
   level:

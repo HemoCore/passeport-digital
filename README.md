@@ -118,10 +118,15 @@ docker compose up -d --wait db
 | `REFERENTIEL_URL` | Adresse de l'API du Référentiel (recette et prod, obligatoire) | le mock (`http://localhost:4012`) en `dev` |
 | `REFERENTIEL_TIMEOUT` | Délai d'attente des appels au Référentiel | `5s` en `dev`, `60s` sinon (réveil de l'hébergement) |
 | `REFERENTIEL_CACHE_TTL` | Durée du cache des compétences, entre 5 et 15 minutes (sinon l'API refuse de démarrer) | `10m` |
+| `AUTH_ISSUER` | Adresse de `bsf-auth` : page de connexion et émetteur des jetons (recette et prod, obligatoire) | `http://localhost:9000` en `dev` |
+| `AUTH_CLIENT_ID` | Client OIDC public du Passeport (recette et prod, obligatoire) | `passeport-dev` en `dev` |
+| `AUTH_JWKS_URI` | Clé publique de `bsf-auth`, vue depuis le back-end | `AUTH_ISSUER` + `/.well-known/jwks.json` |
+| `AUTH_TEST_TOKENS_ENABLED` | Générateur de jetons de test, en `dev` seulement | `false` |
+| `AUTH_TEST_TOKENS_LIFETIME` | Durée des jetons de test (`1m` pour tester l'expiration) | `30m` |
 
 Si le port 5432 est déjà pris par une autre base, mettre `DB_PORT=5433` dans `.env` **et** lancer le back-end avec la même valeur (`DB_PORT=5433 mvn spring-boot:run`) : Spring ne lit pas le fichier `.env`.
 
-En recette et en prod, `DB_URL`, `DB_USERNAME` et `DB_PASSWORD` sont obligatoires : sans elles, l'API refuse de démarrer.
+En recette et en prod, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `AUTH_ISSUER` et `AUTH_CLIENT_ID` sont obligatoires : sans elles, l'API refuse de démarrer.
 
 **Migrations** : les tables sont créées par Flyway, à partir des scripts de `backend/src/main/resources/db/migration/` (`V1__create_passeport_tables.sql` pour les 6 tables). Elles s'appliquent automatiquement au démarrage du back-end. Au démarrage, Hibernate vérifie aussi que les entités JPA correspondent aux tables, sans jamais les modifier.
 
@@ -154,6 +159,47 @@ La documentation du Référentiel (guide d'intégration, référence de l'API, m
 ```bash
 curl https://easy-api-319m.onrender.com/actuator/health
 ```
+
+### Connexion
+
+L'utilisateur se connecte sur la page de `bsf-auth` (Portail), puis revient sur `/callback`. Le front demande les adresses à l'API (`GET /api/v1/auth/config`) : rien n'est à changer dans le code Angular selon l'environnement.
+
+| Rôle dans le jeton | Espace ouvert |
+|---|---|
+| `ALTERNANT` | `/alternant` |
+| `TUTEUR`, `REFERENT_M2I`, `REFERENT_MAALSI`, `RESPONSABLE_PEDAGOGIQUE` | `/validateur` |
+| `ADMINISTRATEUR`, `PORTEUR`, `EXPERT` | aucun : « Accès refusé » |
+
+**Avec le `bsf-auth` en ligne** (données fictives seulement, pas d'appels en boucle : le service est payant) : mettre cette ligne dans `.env`, sans barre à la fin. Les comptes sont dans le [README de `bsf-auth`](https://github.com/AsKing07/bsf-auth#comptes-pour-essayer) ; le mot de passe se demande en privé et ne s'écrit ni dans le dépôt, ni dans un ticket.
+
+```
+AUTH_ISSUER=https://bsf-auth.greensand-95c08554.belgiumcentral.azurecontainerapps.io
+```
+
+**Déconnexion** : « Se déconnecter » efface les jetons, puis ferme la session commune sur `bsf-auth` (`/connect/logout`). Le Portail redemandera donc aussi le mot de passe.
+
+**Sans `bsf-auth`** : mettre `AUTH_TEST_TOKENS_ENABLED=true` dans `.env` (Docker), ou lancer `AUTH_TEST_TOKENS_ENABLED=true mvn spring-boot:run`. La page de connexion est remplacée par une liste d'utilisateurs fictifs, un par rôle au moins. Le reste du parcours est identique. Pour changer d'utilisateur, se déconnecter, ou ouvrir un nouvel onglet : chaque onglet a sa propre connexion. Le générateur n'existe que dans le profil `dev` ; en recette et en prod, la variable est ignorée.
+
+Obtenir un jeton pour curl ou Postman (`alice`, `hugo`, `ines`, `claire`, `david`, `gabriel`, `fanny`, `emilie`, `leo`, `adam`) :
+
+```bash
+curl -X POST "http://localhost:8080/api/dev-auth/tokens?user=claire"
+```
+
+**Dans le code**
+
+| Besoin | Comment |
+|---|---|
+| Réserver une route de l'API à un espace | `@PreAuthorize("hasAuthority('SPACE_VALIDATOR')")` (ou `SPACE_APPRENTICE`) |
+| Connaître l'utilisateur dans un contrôleur | paramètre `@AuthenticationPrincipal CurrentUser user` |
+| Savoir si l'utilisateur est référent d'une formation | `user.isReferentOf("M2I")` ; `RESPONSABLE_PEDAGOGIQUE`, chargée des deux formations, est à vérifier à part |
+| Appeler `bsf-auth` ou le Portail depuis un adaptateur | le jeton de l'utilisateur est dans `CurrentUserAuthentication.getCredentials().getTokenValue()` ; ne pas le conserver après la requête |
+| Appeler l'API depuis le front | `HttpClient` avec une adresse `/api/v1/…` : le jeton est ajouté tout seul |
+| Garder la saisie d'un formulaire si la connexion est relancée | `<form [formGroup]="form" appKeepDraft="cle-du-formulaire">` (directive `KeepDraft`) |
+
+Toute nouvelle route de l'API est fermée par défaut : il faut un jeton et un rôle du Passeport. Le rôle ne suffit pas toujours : vérifier aussi dans le cas d'utilisation que la donnée concerne bien l'utilisateur (son passeport, son alternant, sa formation).
+
+Le navigateur n'autorise le calcul PKCE qu'en `https` ou sur `localhost` : ouvrir l'application par le nom ou l'adresse IP d'un autre poste en `http` ne permet pas de se connecter.
 
 ### Back-end seul (sans Docker)
 
@@ -195,7 +241,7 @@ pnpm install
 pnpm start
 ```
 
-L'interface démarre sur http://localhost:4201 (`/alternant/tableau-de-bord` pour l'espace alternant, `/validateur/tableau-de-bord` pour l'espace validateur). La page se recharge à chaque modification.
+L'interface démarre sur http://localhost:4201 et ouvre l'espace de l'utilisateur connecté. Les appels `/api/` sont transmis au back-end sur le port 8080 (`proxy.conf.json`), qui doit être lancé. La page se recharge à chaque modification.
 
 | Besoin | Commande |
 |---|---|

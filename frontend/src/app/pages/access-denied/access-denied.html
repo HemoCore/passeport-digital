@@ -1,0 +1,13 @@
+<main class="standalone-page">
+  <h1>Accès refusé</h1>
+  @if (home(); as link) {
+    <p>Cette page n'est pas accessible avec votre rôle.</p>
+    <a class="button" [routerLink]="link">Revenir à mon espace</a>
+  } @else {
+    <p>
+      Votre compte n'a pas accès au Passeport Digital. Il est réservé aux alternants, à leurs tuteurs,
+      aux référents et à la responsable pédagogique.
+    </p>
+    <button type="button" class="button" (click)="auth.logout()">Se déconnecter</button>
+  }
+</main>

@@ -64,6 +64,15 @@ services:
       # Dans le réseau Docker, le mock s'appelle "referentiel-mock" et écoute sur 4010
       REFERENTIEL_URL: http://referentiel-mock:4010
       REFERENTIEL_CACHE_TTL: ${REFERENTIEL_CACHE_TTL:-10m}
+      # Adresse de bsf-auth vue par le navigateur (émetteur des jetons)
+      AUTH_ISSUER: ${AUTH_ISSUER:-http://localhost:9000}
+      # La même, vue depuis le conteneur : "localhost" y désigne le conteneur lui-même
+      AUTH_JWKS_URI: ${AUTH_JWKS_URI:-${AUTH_ISSUER:-http://host.docker.internal:9000}/.well-known/jwks.json}
+      AUTH_TEST_TOKENS_ENABLED: ${AUTH_TEST_TOKENS_ENABLED:-false}
+      AUTH_TEST_TOKENS_LIFETIME: ${AUTH_TEST_TOKENS_LIFETIME:-30m}
+    extra_hosts:
+      # Nécessaire sous Linux ; déjà connu de Docker Desktop
+      - "host.docker.internal:host-gateway"
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:

@@ -36,6 +36,12 @@
             <artifactId>spring-boot-starter-restclient</artifactId>
         </dependency>
 
+        <!-- Sécurité : vérification des jetons de bsf-auth (JWT signés en RS256) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+        </dependency>
+
         <!-- Base de données : JPA, migrations Flyway, pilote PostgreSQL -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -63,6 +69,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server-test</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- Conteneurs Docker dans les tests (mock Prism du Référentiel) ; version gérée par Spring Boot -->
