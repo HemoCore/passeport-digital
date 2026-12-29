@@ -19,4 +19,9 @@ public record CurrentUser(UUID id, String email, Set<Role> roles) {
         }
         return roles.stream().flatMap(role -> role.space().stream()).findFirst();
     }
+
+    /** False for RESPONSABLE_PEDAGOGIQUE, in charge of every program: check this role as well. */
+    public boolean isReferentOf(String programCode) {
+        return roles.stream().anyMatch(role -> role.name().equals("REFERENT_" + programCode));
+    }
 }
