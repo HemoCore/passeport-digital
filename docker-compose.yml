@@ -38,7 +38,7 @@ services:
       # Adresse de bsf-auth vue par le navigateur (émetteur des jetons)
       AUTH_ISSUER: ${AUTH_ISSUER:-http://localhost:9000}
       # La même, vue depuis le conteneur : "localhost" y désigne le conteneur lui-même
-      AUTH_JWKS_URI: ${AUTH_JWKS_URI:-http://host.docker.internal:9000/.well-known/jwks.json}
+      AUTH_JWKS_URI: ${AUTH_JWKS_URI:-${AUTH_ISSUER:-http://host.docker.internal:9000}/.well-known/jwks.json}
       AUTH_TEST_TOKENS_ENABLED: ${AUTH_TEST_TOKENS_ENABLED:-false}
       AUTH_TEST_TOKENS_LIFETIME: ${AUTH_TEST_TOKENS_LIFETIME:-30m}
     extra_hosts:
