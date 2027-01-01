@@ -40,9 +40,22 @@ Identifiants en UUID. Les utilisateurs, projets et livrables sont désignés par
 |---|---|---|
 | `GET /api/v1/status` | public | État de l'API |
 | `GET /api/v1/auth/config` | public | `{ authorizationUrl, tokenUrl, clientId, scope }` : où se connecter. Aucun secret |
+| `/api/v1/apprentice/**` | espace alternant | Routes à venir, réservées à `ALTERNANT` |
+| `/api/v1/validator/**` | espace validateur | Routes à venir, réservées à `TUTEUR`, `REFERENT_M2I`, `REFERENT_MAALSI` et `RESPONSABLE_PEDAGOGIQUE` |
 | `GET /api/v1/me` | tout jeton valide | `{ id, email, roles, space }` ; `space` vaut `APPRENTICE`, `VALIDATOR` ou `null` (pas d'accès au Passeport) |
 
 Toutes les autres routes exigent un jeton valide et un rôle qui ouvre le Passeport (sinon 401 ou 403).
+
+## Rôles et session
+
+**Format des rôles** : le jeton de `bsf-auth` contient les codes sans préfixe (`TUTEUR`), et `CurrentUser.roles()` les garde tels quels. Spring Security reçoit deux sortes de droits :
+
+| Droit | Exemple | Usage |
+|---|---|---|
+| `ROLE_` + code du rôle | `ROLE_TUTEUR` | Un rôle précis : `@PreAuthorize("hasRole('TUTEUR')")`, le préfixe est ajouté par Spring |
+| `SPACE_` + espace | `SPACE_VALIDATOR` | Tout un espace : `@PreAuthorize("hasAuthority('SPACE_VALIDATOR')")` |
+
+**Session dans le navigateur** : les jetons sont gardés dans le `sessionStorage` de l'onglet, et pas seulement en mémoire. Sinon, chaque actualisation de la page repasserait par `bsf-auth`. Ils sont effacés à la déconnexion et à la fermeture de l'onglet, et ne sont jamais mis dans une adresse. En contrepartie, un script malveillant exécuté dans la page pourrait les lire : ne jamais afficher de HTML non contrôlé (`innerHTML`, `bypassSecurityTrust…`).
 
 ## Règles des cas d'utilisation
 
