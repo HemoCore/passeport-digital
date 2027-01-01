@@ -13,6 +13,12 @@ class SpaceProbeController {
         return "ok";
     }
 
+    // Without @PreAuthorize: only the address protects them
+    @GetMapping({"/api/v1/apprentice/probe", "/api/v1/validator/probe"})
+    String protectedByAddress() {
+        return "ok";
+    }
+
     @GetMapping("/api/v1/probe/apprentice")
     @PreAuthorize("hasAuthority('SPACE_APPRENTICE')")
     String apprentice() {

@@ -190,7 +190,7 @@ curl -X POST "http://localhost:8080/api/dev-auth/tokens?user=claire"
 
 | Besoin | Comment |
 |---|---|
-| Réserver une route de l'API à un espace | `@PreAuthorize("hasAuthority('SPACE_VALIDATOR')")` (ou `SPACE_APPRENTICE`) |
+| Réserver une route de l'API à un espace | la placer sous `/api/v1/apprentice/` ou `/api/v1/validator/` : rien à ajouter. Pour une autre adresse : `@PreAuthorize("hasAuthority('SPACE_VALIDATOR')")` (ou `SPACE_APPRENTICE`) |
 | Connaître l'utilisateur dans un contrôleur | paramètre `@AuthenticationPrincipal CurrentUser user` |
 | Savoir si l'utilisateur est référent d'une formation | `user.isReferentOf("M2I")` ; `RESPONSABLE_PEDAGOGIQUE`, chargée des deux formations, est à vérifier à part |
 | Appeler `bsf-auth` ou le Portail depuis un adaptateur | le jeton de l'utilisateur est dans `CurrentUserAuthentication.getCredentials().getTokenValue()` ; ne pas le conserver après la requête |

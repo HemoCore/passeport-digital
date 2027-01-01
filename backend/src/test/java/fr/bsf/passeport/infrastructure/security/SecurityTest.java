@@ -141,6 +141,8 @@ class SecurityTest {
     void eachRole_opensOnlyItsOwnSpace(String roles, int apprenticeStatus, int validatorStatus) throws Exception {
         String token = BSF_AUTH.token(roles.split(";"));
         call("/api/v1/me", token).andExpect(status().isOk());
+        call("/api/v1/apprentice/probe", token).andExpect(status().is(apprenticeStatus));
+        call("/api/v1/validator/probe", token).andExpect(status().is(validatorStatus));
         call("/api/v1/probe/apprentice", token).andExpect(status().is(apprenticeStatus));
         call("/api/v1/probe/validator", token).andExpect(status().is(validatorStatus));
         // Route without its own rule: closed to the roles that have no access to the Passeport

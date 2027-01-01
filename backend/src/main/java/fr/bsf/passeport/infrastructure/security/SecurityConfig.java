@@ -43,6 +43,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/status", "/api/v1/auth/config").permitAll()
                         // Also for users without access, so that the front-end can tell them
                         .requestMatchers(HttpMethod.GET, "/api/v1/me").authenticated()
+                        // Closed by address, so that a route without @PreAuthorize never opens to the other space
+                        .requestMatchers("/api/v1/apprentice/**").hasAuthority(CurrentUserAuthentication.APPRENTICE_SPACE)
+                        .requestMatchers("/api/v1/validator/**").hasAuthority(CurrentUserAuthentication.VALIDATOR_SPACE)
                         .anyRequest().hasAnyAuthority(CurrentUserAuthentication.APPRENTICE_SPACE,
                                 CurrentUserAuthentication.VALIDATOR_SPACE))
                 .oauth2ResourceServer(server -> server
