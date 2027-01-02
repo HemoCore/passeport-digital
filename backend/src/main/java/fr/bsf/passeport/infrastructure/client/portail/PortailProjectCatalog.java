@@ -5,20 +5,15 @@ import fr.bsf.passeport.domain.model.ExpectedSkill;
 import fr.bsf.passeport.domain.model.Project;
 import fr.bsf.passeport.domain.model.ProjectStatus;
 import fr.bsf.passeport.domain.model.TeamMember;
-import fr.bsf.passeport.domain.port.ExternalAccessDeniedException;
-import fr.bsf.passeport.domain.port.ExternalAuthenticationException;
 import fr.bsf.passeport.domain.port.ExternalResourceNotFoundException;
 import fr.bsf.passeport.domain.port.ExternalService;
 import fr.bsf.passeport.domain.port.ExternalServiceUnavailableException;
 import fr.bsf.passeport.domain.port.ProjectCatalog;
+import fr.bsf.passeport.infrastructure.client.ExternalApiCall;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.HttpServerErrorException;
-import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -130,21 +125,7 @@ public class PortailProjectCatalog implements ProjectCatalog {
     }
 
     private <T> T call(String description, Supplier<T> request) {
-        try {
-            return request.get();
-        } catch (HttpClientErrorException.Unauthorized e) {
-            throw new ExternalAuthenticationException(SERVICE, "Token refused by the Portail: " + description, e);
-        } catch (HttpClientErrorException.Forbidden e) {
-            throw new ExternalAccessDeniedException(SERVICE, "Access denied by the Portail: " + description, e);
-        } catch (HttpClientErrorException.NotFound e) {
-            throw new ExternalResourceNotFoundException(SERVICE, "Not found in the Portail: " + description, e);
-        } catch (HttpServerErrorException | ResourceAccessException e) {
-            log.error("Portail unavailable ({}): {}", description, e.getMessage());
-            throw new ExternalServiceUnavailableException(SERVICE, "Portail unavailable: " + description, e);
-        } catch (RestClientException e) {
-            log.error("Unexpected answer from the Portail ({}): {}", description, e.getMessage());
-            throw new ExternalServiceUnavailableException(SERVICE, "Unexpected answer from the Portail: " + description, e);
-        }
+        return ExternalApiCall.call(SERVICE, description, request);
     }
 
     private Optional<Project> toProject(ProjectResponse dto) {

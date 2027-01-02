@@ -18,6 +18,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import fr.bsf.passeport.application.exception.ApplicationException;
 import fr.bsf.passeport.application.exception.ErrorCode;
+import fr.bsf.passeport.domain.port.ExternalAccessDeniedException;
+import fr.bsf.passeport.domain.port.ExternalAuthenticationException;
+import fr.bsf.passeport.domain.port.ExternalResourceNotFoundException;
+import fr.bsf.passeport.domain.port.ExternalService;
+import fr.bsf.passeport.domain.port.ExternalServiceException;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
@@ -67,6 +72,31 @@ public class ApiExceptionHandler {
                 ErrorCode.ACCESS_DENIED.defaultMessage(), request);
     }
 
+    @ExceptionHandler(ExternalServiceException.class)
+    public ResponseEntity<ApiError> handleExternalService(ExternalServiceException ex, HttpServletRequest request) {
+        ErrorCode code;
+        if (ex instanceof ExternalAuthenticationException) {
+            code = ErrorCode.UNAUTHENTICATED;
+        } else if (ex instanceof ExternalAccessDeniedException) {
+            code = ErrorCode.ACCESS_DENIED;
+        } else if (ex instanceof ExternalResourceNotFoundException) {
+            code = ErrorCode.RESOURCE_NOT_FOUND;
+        } else {
+            log.warn("{} unavailable on {} {}: {}", ex.service(), request.getMethod(), request.getRequestURI(),
+                    ex.getMessage());
+            return build(statusOf(ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE), ErrorCode.EXTERNAL_SERVICE_UNAVAILABLE,
+                    unavailableMessage(ex.service()), request);
+        }
+        return build(statusOf(code), code, code.defaultMessage(), request);
+    }
+
+    static String unavailableMessage(ExternalService service) {
+        return switch (service) {
+            case PORTAIL -> "Le Portail ne répond pas pour le moment. Réessayez dans quelques instants.";
+            case BSF_AUTH -> "Le service de connexion ne répond pas pour le moment. Réessayez dans quelques instants.";
+        };
+    }
+
     /** Spring MVC errors (unknown route, wrong method...) and unexpected errors. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleOther(Exception ex, HttpServletRequest request) {
@@ -88,6 +118,7 @@ public class ApiExceptionHandler {
             case ACCESS_DENIED -> 403;
             case RESOURCE_NOT_FOUND -> 404;
             case INTERNAL_ERROR -> 500;
+            case EXTERNAL_SERVICE_UNAVAILABLE -> 503;
             case SKILL_ALREADY_ACQUIRED, PROOF_ALREADY_DECIDED,
                  COMMENT_REQUIRED, SELF_VALIDATION_FORBIDDEN -> 422;
         };
