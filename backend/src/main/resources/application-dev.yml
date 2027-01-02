@@ -7,12 +7,20 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:${DB_PORT:5432}/${DB_NAME:passeport}}
     username: ${DB_USERNAME:passeport}
     password: ${DB_PASSWORD:passeport}
+  flyway:
+    locations: classpath:db/migration,classpath:db/dev
 
 passeport:
   # Mock du Référentiel lancé par docker compose (docs/contracts/referentiel/mock.yaml) : il répond tout de suite
   referentiel:
     base-url: ${REFERENTIEL_URL:http://localhost:${REFERENTIEL_MOCK_PORT:4012}}
     timeout: ${REFERENTIEL_TIMEOUT:5s}
+  portail:
+    base-url: ${PORTAIL_URL:http://localhost:${PORTAIL_MOCK_PORT:4011}}
+    timeout: ${PORTAIL_TIMEOUT:5s}
+  auth-api:
+    base-url: ${AUTH_API_URL:http://localhost:${AUTH_MOCK_PORT:4010}}
+    timeout: ${AUTH_API_TIMEOUT:5s}
   auth:
     issuer: ${AUTH_ISSUER:http://localhost:9000}
     client-id: ${AUTH_CLIENT_ID:passeport-dev}

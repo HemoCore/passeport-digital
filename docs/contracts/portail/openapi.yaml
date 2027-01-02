@@ -1,0 +1,583 @@
+openapi: 3.1.0
+info:
+  title: Portail B-School Factory — lectures ouvertes au Passeport
+  version: 0.2.0
+  summary: Projets d'un alternant, équipe, compétences ciblées et livrables validés, en lecture seule.
+  contact:
+    name: Squad Portail B-School Factory
+    url: https://github.com/AsKing07/bsf-portail
+  license:
+    name: MIT
+    identifier: MIT
+  description: |
+    Contrat de l'API du **Portail**, limité aux lectures dont le Passeport a besoin (ticket **BSF-64**).
+    **v0.2** : v0.1 relue et approuvée par le Passeport le 23/12/2026, plus les dates du projet
+    (`startDate`, `endDate`). **Les routes ne sont pas encore codées** : développez contre le serveur bouchon.
+
+    Toutes les données de ce fichier sont **fictives** (domaine `exemple.test`, UUID fixes). Aucun secret.
+    Les personnes sont celles du contrat `auth/openapi.yaml`, avec les mêmes UUID.
+
+    ## 1. S'authentifier
+
+    Chaque appel porte le **jeton d'accès de l'utilisateur connecté au Passeport**
+    (`Authorization: Bearer …`), émis par `bsf-auth`. Il n'y a **aucun accès de service** : pas
+    d'utilisateur, pas d'appel. Le Portail vérifie la signature, l'émetteur et l'expiration, **pas `aud`**
+    (D-042) : le jeton obtenu par le Passeport est accepté tel quel. Voir `auth/openapi.yaml`, §2.
+
+    ## 2. Qui peut lire quoi
+
+    Le Portail applique **les mêmes contrôles que pour ses propres écrans**, côté serveur. Le Passeport ne
+    reçoit jamais plus que ce que l'utilisateur verrait dans le Portail.
+
+    **Lire un projet** (fiche, équipe, compétences ciblées, livrables) — au moins une condition :
+
+    | Appelant | Condition |
+    |---|---|
+    | alternant | il est, **ou a été**, membre de l'équipe de ce projet |
+    | tuteur | il est le tuteur **actif** d'un alternant qui est, ou a été, membre de ce projet |
+    | `REFERENT_M2I`, `REFERENT_MAALSI` | le projet relève de sa formation (`programCode`) |
+    | `RESPONSABLE_PEDAGOGIQUE` | tous les projets |
+    | porteur ou sponsor du sujet d'origine | ce projet seulement |
+    | tout autre appelant, `ADMINISTRATEUR` compris | **403** |
+
+    **Lister les projets d'un alternant** (`GET /api/v1/projects?memberId=…`) : l'alternant lui-même, son
+    tuteur actif, les référents de sa formation et la responsable pédagogique ; **403** sinon. Ce sont les
+    quatre catégories qui peuvent lire son profil (D-081). La liste ne contient que des projets que
+    l'appelant peut lire.
+
+    ## 3. À savoir avant de coder
+
+    - **Un projet terminé reste lisible, et `removedAt` y est rempli pour toute l'équipe.** Un alternant n'a
+      qu'une affectation active à la fois : la clôture d'un projet (`TERMINE`, `CAPITALISE`, `ABANDONNE`)
+      date la sortie de ses membres. `removedAt` non nul veut donc dire « n'est plus affecté », **pas**
+      « a été écarté ». Ne filtrez pas dessus pour construire un passeport.
+    - **Pas de champ `description` sur un projet** (D-091) : le Portail expose deux textes distincts,
+      `problem` (le besoin décrit dans le sujet) et `objectives` (ce que le projet s'engage à produire).
+      Le Passeport choisit ce qu'il affiche.
+    - **Période d'un projet** (D-099) : `startDate` et `endDate` sont les dates **réelles**, lues dans l'historique
+      des statuts, pas des dates prévues. Elles sont **absentes** tant que l'étape n'est pas atteinte : prévoyez
+      « pas encore commencé » et « en cours ».
+    - **Compétence** : identifiée par son **code** dans le Référentiel (D-084). Le libellé se lit chez lui.
+      Ni niveau ni type de preuve (D-075) : une compétence associée à un projet est **ciblée**.
+    - **Livrable** : présenté à plat, à partir de sa **dernière version**. Une version validée est
+      définitive. Rien n'est jamais supprimé : il n'y a pas de statut « archivé ».
+    - **Contributeurs** (D-070) : un membre dépose au nom de toute l'équipe. Ce sont donc les membres actifs
+      **à la date de dépôt** de la version : arrivé après ou parti avant, on n'est pas contributeur.
+    - **Personnes** : seul leur UUID est exposé (`sub` du jeton, `id` dans `bsf-auth`). Leur nom se lit par
+      `GET /api/v1/users/{id}` de `bsf-auth`, avec les droits de ce contrat-là : un alternant n'y lit
+      **pas** le profil de ses coéquipiers. Le Passeport n'en a pas besoin (relecture du 23/12/2026).
+    - **Appel depuis votre back-end** (réponse du Passeport, 23/12/2026) : transmettez le jeton d'accès de
+      l'utilisateur connecté. Aucune origine de navigateur n'est autorisée (pas de CORS).
+    - **Textes et liens** saisis par des utilisateurs : texte brut, à échapper à l'affichage. Le Portail ne
+      vérifie pas qu'un lien de livrable est accessible.
+
+    ## 4. Conventions
+
+    Celles de `auth/openapi.yaml` : UUID v4 (sauf formation et compétence, identifiées par leur code), dates
+    ISO 8601 en UTC, champs en `camelCase` anglais, codes d'énumération en français, erreurs
+    `{ timestamp, status, code, message, path }`, pagination `?page=0&size=20`.
+
+    Version dans le chemin (`/api/v1/…`). **Tant que ce contrat est en 0.x, il peut encore changer** ; après
+    fusion de la 1.0, une rupture ouvre `/api/v2`. Un ajout de champ facultatif n'est pas une rupture :
+    ignorez les champs que vous ne connaissez pas.
+
+    ## 5. Points ouverts
+
+    - **Champ `confidential`** d'un projet : réservé, **pas encore renvoyé**. Son absence vaut `false` (D-069).
+    - **Adresse de l'API** : port local et hébergement à fixer (ADR-006). Seule l'adresse du bouchon est donnée.
+
+servers:
+  - url: http://localhost:4011
+    description: Serveur bouchon (Prism) servant les exemples de ce contrat
+
+tags:
+  - name: Projets
+    description: Projets d'un alternant et fiche d'un projet.
+  - name: Contenu d'un projet
+    description: Équipe, compétences ciblées et livrables validés.
+
+security:
+  - jetonBsf: []
+
+paths:
+  /api/v1/projects:
+    get:
+      tags: [Projets]
+      operationId: listProjectsOfMember
+      summary: Projets d'un alternant, en cours et passés
+      description: |
+        Tous les projets dont l'alternant est **ou a été** membre, projets clos compris, du plus récemment
+        rejoint au plus ancien. Un projet n'apparaît qu'une fois, même si l'alternant l'a quitté puis rejoint.
+
+        `memberId` est **obligatoire** dans cette version (400 sinon).
+
+        **Qui peut appeler** : l'alternant lui-même, son tuteur actif, les référents de sa formation, la
+        responsable pédagogique. **403** pour tout autre appelant, par exemple un alternant qui demande les
+        projets d'un autre.
+
+        Alternant sans projet : **200** avec une page vide.
+      parameters:
+        - name: memberId
+          in: query
+          required: true
+          description: UUID v4 de l'alternant (le `sub` de son jeton).
+          schema: { type: string, format: uuid }
+          example: 0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/size'
+      responses:
+        '200':
+          description: Page de projets.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectPage' }
+              examples:
+                projetsAlice: { $ref: '#/components/examples/projetsAlice' }
+                aucunProjet: { $ref: '#/components/examples/aucunProjet' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/projects/{id}:
+    get:
+      tags: [Projets]
+      operationId: getProject
+      summary: Fiche d'un projet
+      description: |
+        Mêmes champs que dans la liste.
+
+        **Qui peut appeler** : voir « Lire un projet » (§2). **403** sinon, par exemple un alternant qui lit
+        le projet d'une autre équipe.
+      parameters:
+        - $ref: '#/components/parameters/projectId'
+      responses:
+        '200':
+          description: Projet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+              examples:
+                projetTermine: { $ref: '#/components/examples/projetTermine' }
+                projetEnCours: { $ref: '#/components/examples/projetEnCours' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/projects/{id}/team:
+    get:
+      tags: [Contenu d'un projet]
+      operationId: listProjectTeam
+      summary: Équipe d'un projet, avec son historique
+      description: |
+        Toutes les affectations, en cours et passées, par date d'affectation croissante. Un alternant sorti de
+        l'équipe **reste visible**, avec `removedAt`. S'il a quitté puis rejoint le projet, il a **une entrée
+        par période**. Au plus 5 membres actifs. Non paginé.
+
+        Projet sans équipe : tableau vide.
+
+        **Qui peut appeler** : voir « Lire un projet » (§2) ; **403** sinon.
+      parameters:
+        - $ref: '#/components/parameters/projectId'
+      responses:
+        '200':
+          description: Affectations du projet.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TeamMember' }
+              examples:
+                equipeProjetTermine: { $ref: '#/components/examples/equipeProjetTermine' }
+                equipeProjetEnCours: { $ref: '#/components/examples/equipeProjetEnCours' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/projects/{id}/expected-skills:
+    get:
+      tags: [Contenu d'un projet]
+      operationId: listExpectedSkills
+      summary: Compétences ciblées par un projet
+      description: |
+        Les compétences que le projet fait travailler, par code croissant. Une compétence n'apparaît qu'une
+        fois par projet. Non paginé.
+
+        Une compétence retirée du Référentiel après son association (`DEPRECATED`) **reste dans la liste**
+        (D-085) ; son statut et son libellé se lisent dans le Référentiel, par son code.
+
+        **Qui peut appeler** : voir « Lire un projet » (§2) ; **403** sinon.
+      parameters:
+        - $ref: '#/components/parameters/projectId'
+      responses:
+        '200':
+          description: Compétences ciblées.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ExpectedSkill' }
+              examples:
+                competencesProjetTermine: { $ref: '#/components/examples/competencesProjetTermine' }
+                competencesProjetEnCours: { $ref: '#/components/examples/competencesProjetEnCours' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/projects/{id}/deliverables:
+    get:
+      tags: [Contenu d'un projet]
+      operationId: listValidatedDeliverables
+      summary: Livrables validés d'un projet, avec leurs contributeurs
+      description: |
+        Les livrables dont la dernière version est validée, par date de validation croissante. Non paginé.
+
+        `status` est **obligatoire** et n'accepte que `VALIDE` dans cette version (400 sinon) : le Passeport
+        ne lit pas les livrables en attente ou refusés.
+
+        Aucun livrable validé : tableau vide.
+
+        **Qui peut appeler** : voir « Lire un projet » (§2) ; **403** sinon. Un membre du projet voit **tous**
+        ses livrables validés ; pour savoir lesquels il peut revendiquer, cherchez son UUID dans `contributors`.
+      parameters:
+        - $ref: '#/components/parameters/projectId'
+        - name: status
+          in: query
+          required: true
+          schema: { type: string, const: VALIDE }
+          example: VALIDE
+      responses:
+        '200':
+          description: Livrables validés.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Deliverable' }
+              examples:
+                livrablesProjetTermine: { $ref: '#/components/examples/livrablesProjetTermine' }
+                aucunLivrableValide: { $ref: '#/components/examples/aucunLivrableValide' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    jetonBsf:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton d'accès de l'utilisateur, émis par `bsf-auth` (RS256). `aud` non vérifié (D-042).
+
+  parameters:
+    projectId:
+      name: id
+      in: path
+      required: true
+      description: UUID v4 du projet.
+      schema: { type: string, format: uuid }
+      example: 8f2b6c1d-3a4e-4d5f-9b7a-1c2d3e4f5a6b
+    page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    size:
+      name: size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  responses:
+    BadRequest:
+      description: Requête invalide (paramètre manquant ou mal formé).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-12-23T09:00:00Z'
+            status: 400
+            code: REQUETE_INVALIDE
+            message: Le paramètre memberId est obligatoire.
+            path: /api/v1/projects
+    Unauthorized:
+      description: Jeton absent, expiré, mal signé ou d'un autre émetteur.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+          example: Bearer error="invalid_token"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-12-23T09:00:00Z'
+            status: 401
+            code: NON_AUTHENTIFIE
+            message: Authentification requise.
+            path: /api/v1/projects/8f2b6c1d-3a4e-4d5f-9b7a-1c2d3e4f5a6b
+    Forbidden:
+      description: Jeton valide, mais l'appelant n'a pas le droit de lire cette ressource.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-12-23T09:00:00Z'
+            status: 403
+            code: ACCES_REFUSE
+            message: Vous n'avez pas accès à cette ressource.
+            path: /api/v1/projects/8f2b6c1d-3a4e-4d5f-9b7a-1c2d3e4f5a6b
+    NotFound:
+      description: Projet inconnu.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            timestamp: '2026-12-23T09:00:00Z'
+            status: 404
+            code: RESSOURCE_INTROUVABLE
+            message: Projet introuvable.
+            path: /api/v1/projects/00000000-0000-4000-8000-000000000000
+
+  schemas:
+    ProgramCode:
+      type: string
+      description: Code de la formation (D-068), identique à celui de `bsf-auth`.
+      enum: [M2I, MAALSI]
+    ProjectStatus:
+      type: string
+      description: |
+        Étape du projet (D-025).
+
+        | Code | Sens |
+        |---|---|
+        | `CADRE` | cadré, sans équipe |
+        | `EQUIPE_AFFECTEE` | équipe constituée, travail non commencé |
+        | `EN_COURS` | en réalisation |
+        | `TERMINE` | terminé |
+        | `CAPITALISE` | terminé, retour d'expérience enregistré |
+        | `ABANDONNE` | arrêté avant la fin ; ce n'est pas un refus |
+      enum: [CADRE, EQUIPE_AFFECTEE, EN_COURS, TERMINE, CAPITALISE, ABANDONNE]
+    DeliverableStatus:
+      type: string
+      description: |
+        Statut de la dernière version du livrable. Les trois codes sont donnés pour information : cette
+        version du contrat ne renvoie que `VALIDE`.
+      enum: [DEPOSE, VALIDE, REFUSE]
+    Project:
+      type: object
+      required: [id, title, problem, objectives, programCode, status]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, maxLength: 200, description: Titre du sujet d'origine. }
+        problem: { type: string, maxLength: 4000, description: Le besoin décrit par le porteur dans le sujet. }
+        objectives: { type: string, maxLength: 4000, description: Les objectifs fixés au cadrage du projet. }
+        programCode: { $ref: '#/components/schemas/ProgramCode' }
+        status: { $ref: '#/components/schemas/ProjectStatus' }
+        startDate:
+          type: string
+          format: date
+          description: |
+            Jour où le projet est passé `EN_COURS` (heure de Paris). Facultatif : **absent** tant que le projet
+            est `CADRE` ou `EQUIPE_AFFECTEE`.
+        endDate:
+          type: string
+          format: date
+          description: |
+            Jour où le projet est passé `TERMINE` ou `ABANDONNE` (heure de Paris). Facultatif : **absent** tant
+            que le projet n'est pas clos. La capitalisation, plus tardive, ne le change pas.
+        confidential:
+          type: boolean
+          default: false
+          description: |
+            **Réservé, pas encore renvoyé** (D-069). Facultatif : son absence vaut `false`. Vous pouvez coder
+            sa lecture dès maintenant.
+    ProjectPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [content]
+          properties:
+            content:
+              type: array
+              items: { $ref: '#/components/schemas/Project' }
+    TeamMember:
+      type: object
+      description: Une période d'affectation d'un alternant au projet.
+      required: [userId, projectRole, assignedAt, removedAt]
+      properties:
+        userId: { type: string, format: uuid, description: "UUID de l'alternant (`sub` du jeton)." }
+        projectRole: { type: string, maxLength: 50, description: "Rôle dans le projet, texte libre court." }
+        assignedAt: { type: string, format: date-time }
+        removedAt:
+          type: [string, 'null']
+          format: date-time
+          description: Fin de l'affectation (retrait ou clôture du projet) ; `null` tant qu'elle est active.
+    ExpectedSkill:
+      type: object
+      required: [skillCode, proofDetails]
+      properties:
+        skillCode:
+          type: string
+          pattern: '^[A-Z0-9_]{1,64}$'
+          description: Code de la compétence dans le Référentiel, en majuscules (D-084).
+        proofDetails:
+          type: [string, 'null']
+          maxLength: 500
+          description: Précision du projet sur la preuve attendue, à titre indicatif ; `null` si non renseignée.
+    Contributor:
+      type: object
+      description: Membre de l'équipe actif à la date de dépôt de la version (D-070).
+      required: [userId]
+      properties:
+        userId: { type: string, format: uuid, description: "UUID de l'alternant. Son rôle se lit dans l'équipe du projet." }
+    Deliverable:
+      type: object
+      required: [id, projectId, title, url, status, validatedAt, versionNumber, contributors]
+      properties:
+        id: { type: string, format: uuid, description: "Identifiant du livrable, stable d'une version à l'autre." }
+        projectId: { type: string, format: uuid }
+        title: { type: string, maxLength: 200 }
+        url:
+          type: string
+          format: uri
+          pattern: '^https?://'
+          maxLength: 2048
+          description: Lien vers le livrable. Le Portail n'héberge aucun fichier (D-010).
+        status: { $ref: '#/components/schemas/DeliverableStatus' }
+        validatedAt:
+          type: [string, 'null']
+          format: date-time
+          description: Date de validation. Toujours renseignée quand `status` vaut `VALIDE`.
+        versionNumber: { type: integer, minimum: 1, description: Numéro de la dernière version. }
+        contributors:
+          type: array
+          minItems: 1
+          description: Membres qui peuvent revendiquer ce livrable (D-070). Calculé, jamais saisi.
+          items: { $ref: '#/components/schemas/Contributor' }
+    PageMeta:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1 }
+        totalElements: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    Error:
+      type: object
+      description: Format d'erreur commun. `code` est stable ; `message` est destiné à l'affichage et peut évoluer.
+      required: [timestamp, status, code, message, path]
+      properties:
+        timestamp: { type: string, format: date-time }
+        status: { type: integer }
+        code: { type: string, examples: [REQUETE_INVALIDE, NON_AUTHENTIFIE, ACCES_REFUSE, RESSOURCE_INTROUVABLE] }
+        message: { type: string }
+        path: { type: string }
+
+  examples:
+    projetsAlice:
+      summary: Les deux projets d'Alice, l'un en cours, l'autre terminé
+      value:
+        content:
+          - id: a4d7e9f0-5b6c-4e8d-8a1b-2f3e4d5c6b7a
+            title: Réservation des salles de révision
+            problem: Les alternants ne savent pas quelles salles sont libres et se déplacent pour rien.
+            objectives: Livrer une application web qui affiche les salles libres et permet d'en réserver une.
+            programCode: M2I
+            status: EN_COURS
+            startDate: '2026-11-03'
+          - id: 8f2b6c1d-3a4e-4d5f-9b7a-1c2d3e4f5a6b
+            title: Suivi des prêts de matériel
+            problem: Les prêts de matériel sont notés sur papier ; des retours sont oubliés.
+            objectives: Livrer une API et une base de données qui enregistrent les prêts et signalent les retards.
+            programCode: M2I
+            status: TERMINE
+            startDate: '2026-09-08'
+            endDate: '2026-11-20'
+        page: 0
+        size: 20
+        totalElements: 2
+        totalPages: 1
+    aucunProjet:
+      summary: Alternant sans projet
+      value: { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }
+    projetTermine:
+      summary: Projet terminé, 8f2b6c1d-…
+      value:
+        id: 8f2b6c1d-3a4e-4d5f-9b7a-1c2d3e4f5a6b
+        title: Suivi des prêts de matériel
+        problem: Les prêts de matériel sont notés sur papier ; des retours sont oubliés.
+        objectives: Livrer une API et une base de données qui enregistrent les prêts et signalent les retards.
+        programCode: M2I
+        status: TERMINE
+        startDate: '2026-09-08'
+        endDate: '2026-11-20'
+    projetEnCours:
+      summary: Projet en cours, a4d7e9f0-…
+      value:
+        id: a4d7e9f0-5b6c-4e8d-8a1b-2f3e4d5c6b7a
+        title: Réservation des salles de révision
+        problem: Les alternants ne savent pas quelles salles sont libres et se déplacent pour rien.
+        objectives: Livrer une application web qui affiche les salles libres et permet d'en réserver une.
+        programCode: M2I
+        status: EN_COURS
+        startDate: '2026-11-03'
+    equipeProjetTermine:
+      summary: Hugo est parti le 30/10 ; Alice est sortie à la clôture du projet, le 20/11
+      value:
+        - userId: 0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+          projectRole: Développeuse back-end
+          assignedAt: '2026-09-07T08:00:00Z'
+          removedAt: '2026-11-20T16:00:00Z'
+        - userId: 7c3a8d9b-1e0f-4a2b-9c4d-4e5f6a7b8c9d
+          projectRole: Base de données
+          assignedAt: '2026-09-07T08:05:00Z'
+          removedAt: '2026-10-30T16:00:00Z'
+    equipeProjetEnCours:
+      summary: Deux membres actifs
+      value:
+        - userId: 7c3a8d9b-1e0f-4a2b-9c4d-4e5f6a7b8c9d
+          projectRole: Développeur front-end
+          assignedAt: '2026-11-02T08:00:00Z'
+          removedAt: null
+        - userId: 0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+          projectRole: PO
+          assignedAt: '2026-11-23T08:00:00Z'
+          removedAt: null
+    competencesProjetTermine:
+      value:
+        - { skillCode: JAVA, proofDetails: null }
+        - { skillCode: POSTGRESQL, proofDetails: Le schéma de la base et une requête commentée. }
+        - { skillCode: SPRING_BOOT, proofDetails: Une route de l'API avec ses tests. }
+        - { skillCode: TRAVAIL_EQUIPE, proofDetails: null }
+    competencesProjetEnCours:
+      value:
+        - { skillCode: ANGULAR, proofDetails: Un écran relié à l'API. }
+        - { skillCode: DOCKER, proofDetails: null }
+        - { skillCode: SCRUM, proofDetails: null }
+        - { skillCode: TYPESCRIPT, proofDetails: null }
+    livrablesProjetTermine:
+      summary: Premier livrable déposé le 05/10 (Alice et Hugo) ; second le 10/11, après le départ de Hugo
+      value:
+        - id: c5e8f1a2-6b7d-4f9e-8c3a-4b5d6e7f8a9b
+          projectId: 8f2b6c1d-3a4e-4d5f-9b7a-1c2d3e4f5a6b
+          title: Modèle de données
+          url: https://git.exemple.test/prets-materiel/modele-de-donnees
+          status: VALIDE
+          validatedAt: '2026-10-08T14:30:00Z'
+          versionNumber: 1
+          contributors:
+            - userId: 0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+            - userId: 7c3a8d9b-1e0f-4a2b-9c4d-4e5f6a7b8c9d
+        - id: d6f9a2b3-7c8e-4a0f-9d4b-5c6e7f8a9b0c
+          projectId: 8f2b6c1d-3a4e-4d5f-9b7a-1c2d3e4f5a6b
+          title: API de gestion des prêts
+          url: https://git.exemple.test/prets-materiel/api
+          status: VALIDE
+          validatedAt: '2026-11-13T10:00:00Z'
+          versionNumber: 2
+          contributors:
+            - userId: 0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c
+    aucunLivrableValide:
+      summary: Projet en cours, rien de validé pour l'instant
+      value: []

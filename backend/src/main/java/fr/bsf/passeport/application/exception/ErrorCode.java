@@ -11,6 +11,7 @@ public enum ErrorCode {
     RESOURCE_NOT_FOUND("Ressource introuvable."),
     INVALID_REQUEST("La requête est invalide."),
     INTERNAL_ERROR("Une erreur inattendue s'est produite. Réessayez plus tard."),
+    EXTERNAL_SERVICE_UNAVAILABLE("Un service partenaire ne répond pas pour le moment. Réessayez dans quelques instants."),
 
     // Business codes (HTTP 422)
     SKILL_ALREADY_ACQUIRED("Cette compétence est déjà acquise."),

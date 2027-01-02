@@ -51,6 +51,38 @@ services:
       timeout: 3s
       retries: 3
 
+  portail-mock:
+    image: stoplight/prism:5.15.10
+    container_name: passeport-portail-mock
+    command: mock -m false -h 0.0.0.0 /mock/openapi.yaml
+    volumes:
+      - ./docs/contracts/portail:/mock:ro
+    ports:
+      - "${PORTAIL_MOCK_PORT:-4011}:4010"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--header", "Authorization: Bearer test", "http://127.0.0.1:4010/api/v1/projects?memberId=0b6f1c2a-4d3e-4f5a-8b6c-7d8e9f0a1b2c"]
+      interval: 30s
+      start_interval: 2s
+      start_period: 30s
+      timeout: 3s
+      retries: 3
+
+  auth-mock:
+    image: stoplight/prism:5.15.10
+    container_name: passeport-auth-mock
+    command: mock -m false -h 0.0.0.0 /mock/openapi.yaml
+    volumes:
+      - ./docs/contracts/auth:/mock:ro
+    ports:
+      - "${AUTH_MOCK_PORT:-4010}:4010"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4010/.well-known/jwks.json"]
+      interval: 30s
+      start_interval: 2s
+      start_period: 30s
+      timeout: 3s
+      retries: 3
+
   backend:
     build: ./backend
     image: passeport-backend
@@ -64,6 +96,8 @@ services:
       # Dans le réseau Docker, le mock s'appelle "referentiel-mock" et écoute sur 4010
       REFERENTIEL_URL: http://referentiel-mock:4010
       REFERENTIEL_CACHE_TTL: ${REFERENTIEL_CACHE_TTL:-10m}
+      PORTAIL_URL: ${PORTAIL_URL:-http://portail-mock:4010}
+      AUTH_API_URL: ${AUTH_API_URL:-http://auth-mock:4010}
       # Adresse de bsf-auth vue par le navigateur (émetteur des jetons)
       AUTH_ISSUER: ${AUTH_ISSUER:-http://localhost:9000}
       # La même, vue depuis le conteneur : "localhost" y désigne le conteneur lui-même
@@ -79,6 +113,10 @@ services:
       db:
         condition: service_healthy
       referentiel-mock:
+        condition: service_healthy
+      portail-mock:
+        condition: service_healthy
+      auth-mock:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/api/v1/status"]
