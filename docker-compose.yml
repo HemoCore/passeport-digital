@@ -96,8 +96,8 @@ services:
       # Dans le réseau Docker, le mock s'appelle "referentiel-mock" et écoute sur 4010
       REFERENTIEL_URL: http://referentiel-mock:4010
       REFERENTIEL_CACHE_TTL: ${REFERENTIEL_CACHE_TTL:-10m}
-      PORTAIL_URL: http://portail-mock:4010
-      AUTH_API_URL: http://auth-mock:4010
+      PORTAIL_URL: ${PORTAIL_URL:-http://portail-mock:4010}
+      AUTH_API_URL: ${AUTH_API_URL:-http://auth-mock:4010}
       # Adresse de bsf-auth vue par le navigateur (émetteur des jetons)
       AUTH_ISSUER: ${AUTH_ISSUER:-http://localhost:9000}
       # La même, vue depuis le conteneur : "localhost" y désigne le conteneur lui-même
